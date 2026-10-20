@@ -1,6 +1,7 @@
 import { supabase } from '../services/database.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { syncSessionCatalogByCompetition } from '../services/liftingSocialSync.service.js';
+import { emitToSession } from '../socket/index.js';
 
 /**
  * Auto-assign athletes to a session based on weight category and gender
@@ -474,6 +475,7 @@ export const callAthleteToStage = async (req, res, next) => {
         current_call_weight: weight,
         current_call_at: new Date().toISOString(),
         current_call_duration_seconds: durationSeconds,
+        current_call_frozen_remaining: null,
       })
       .eq('id', id)
       .select()
@@ -481,6 +483,10 @@ export const callAthleteToStage = async (req, res, next) => {
 
     if (sessionError) throw new AppError(sessionError.message, 400);
     if (!session) throw new AppError('Session not found', 404);
+
+    // Fire immediately so venue displays don't wait on the athlete-detail
+    // fetch below (or on Supabase's own realtime round-trip) to find out.
+    emitToSession(id, 'session:updated', session);
 
     const { data: athlete, error: athleteError } = await supabase
       .from('athletes')
@@ -529,6 +535,51 @@ export const callAthleteToStage = async (req, res, next) => {
 };
 
 /**
+ * Freeze the current platform call's clock in place (athlete stays called,
+ * countdown stops and holds whatever time was left). Distinct from
+ * clear-call, which removes the call entirely.
+ * POST /api/sessions/:id/stop-call-clock
+ */
+export const stopCallClock = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const { data: existing, error: fetchError } = await supabase
+      .from('sessions')
+      .select('current_call_at, current_call_duration_seconds')
+      .eq('id', id)
+      .single();
+
+    if (fetchError) throw new AppError(fetchError.message, 400);
+    if (!existing) throw new AppError('Session not found', 404);
+    if (!existing.current_call_at) throw new AppError('No athlete is currently called', 400);
+
+    const duration = existing.current_call_duration_seconds || 60;
+    const elapsed = (Date.now() - new Date(existing.current_call_at).getTime()) / 1000;
+    const frozenRemaining = Math.max(0, Math.ceil(duration - elapsed));
+
+    const { data: session, error } = await supabase
+      .from('sessions')
+      .update({ current_call_frozen_remaining: frozenRemaining })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new AppError(error.message, 400);
+
+    emitToSession(id, 'session:updated', session);
+    req.app.get('io').emit('athlete:call:stopped', { session_id: id, frozen_remaining: frozenRemaining });
+
+    res.status(200).json({
+      success: true,
+      data: session,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Clear the current platform call for a session (back to scoreboard view)
  * POST /api/sessions/:id/clear-call
  */
@@ -545,6 +596,7 @@ export const clearAthleteCall = async (req, res, next) => {
         current_call_weight: null,
         current_call_at: null,
         current_call_duration_seconds: null,
+        current_call_frozen_remaining: null,
       })
       .eq('id', id)
       .select()
@@ -553,6 +605,7 @@ export const clearAthleteCall = async (req, res, next) => {
     if (error) throw new AppError(error.message, 400);
     if (!session) throw new AppError('Session not found', 404);
 
+    emitToSession(id, 'session:updated', session);
     req.app.get('io').emit('athlete:call:cleared', { session_id: id });
 
     res.status(200).json({
@@ -590,6 +643,7 @@ export const startIntervalTimer = async (req, res, next) => {
     if (error) throw new AppError(error.message, 400);
     if (!session) throw new AppError('Session not found', 404);
 
+    emitToSession(id, 'session:updated', session);
     req.app.get('io').emit('interval-timer:started', { session_id: id, durationSeconds: duration });
 
     res.status(200).json({ success: true, data: session });
@@ -619,6 +673,7 @@ export const stopIntervalTimer = async (req, res, next) => {
     if (error) throw new AppError(error.message, 400);
     if (!session) throw new AppError('Session not found', 404);
 
+    emitToSession(id, 'session:updated', session);
     req.app.get('io').emit('interval-timer:stopped', { session_id: id });
 
     res.status(200).json({ success: true, data: session });
@@ -648,6 +703,7 @@ export const startDefaultScreen = async (req, res, next) => {
     if (error) throw new AppError(error.message, 400);
     if (!session) throw new AppError('Session not found', 404);
 
+    emitToSession(id, 'session:updated', session);
     req.app.get('io').emit('default-screen:started', { session_id: id });
 
     res.status(200).json({ success: true, data: session });
@@ -674,6 +730,7 @@ export const stopDefaultScreen = async (req, res, next) => {
     if (error) throw new AppError(error.message, 400);
     if (!session) throw new AppError('Session not found', 404);
 
+    emitToSession(id, 'session:updated', session);
     req.app.get('io').emit('default-screen:stopped', { session_id: id });
 
     res.status(200).json({ success: true, data: session });
@@ -702,6 +759,7 @@ export const startAthleteIntro = async (req, res, next) => {
     if (error) throw new AppError(error.message, 400);
     if (!session) throw new AppError('Session not found', 404);
 
+    emitToSession(id, 'session:updated', session);
     req.app.get('io').emit('athlete-intro:started', { session_id: id });
 
     res.status(200).json({ success: true, data: session });
@@ -728,6 +786,7 @@ export const stopAthleteIntro = async (req, res, next) => {
     if (error) throw new AppError(error.message, 400);
     if (!session) throw new AppError('Session not found', 404);
 
+    emitToSession(id, 'session:updated', session);
     req.app.get('io').emit('athlete-intro:stopped', { session_id: id });
 
     res.status(200).json({ success: true, data: session });

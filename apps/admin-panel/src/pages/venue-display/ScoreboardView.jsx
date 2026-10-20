@@ -39,6 +39,19 @@ export default function ScoreboardView() {
     }
   };
 
+  // Keyboard shortcut: "F" toggles fullscreen (Esc already exits natively).
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'f' || e.key === 'F') {
+        const target = document.activeElement;
+        const isTyping = target && ['INPUT', 'TEXTAREA'].includes(target.tagName);
+        if (!isTyping) handleToggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   if (loading) {
     return (
       <div className="min-h-screen w-screen bg-black text-white flex items-center justify-center">

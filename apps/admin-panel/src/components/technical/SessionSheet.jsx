@@ -8,6 +8,7 @@ import { supabase } from '../../services/supabaseClient';
 import CompetitionTimer from './CompetitionTimer';
 import WeighInModal from './WeighInModal';
 import PhaseControlButtons from './PhaseControlButtons';
+import IntroPreviewCard from './IntroPreviewCard';
 
 const ENABLE_SYSTEM_RECOMMENDATION = true;
 
@@ -483,6 +484,7 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
         athleteName: res.data.data?.name || 'Athlete',
         calledAt: sessionRow.current_call_at,
         durationSeconds: sessionRow.current_call_duration_seconds || 60,
+        frozenRemaining: sessionRow.current_call_frozen_remaining ?? null,
       });
     } catch (err) {
       console.error('Failed to load called athlete for clock:', err);
@@ -511,6 +513,11 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
       setCallTimeRemaining(null);
       return;
     }
+    // Frozen (stopped) clock: hold the fixed value, don't tick.
+    if (callClock.frozenRemaining !== null && callClock.frozenRemaining !== undefined) {
+      setCallTimeRemaining(callClock.frozenRemaining);
+      return;
+    }
     const calledAtMs = new Date(callClock.calledAt).getTime();
     const tick = () => {
       const elapsed = (Date.now() - calledAtMs) / 1000;
@@ -521,20 +528,49 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
     return () => clearInterval(interval);
   }, [callClock]);
 
+  const isCallClockStopped = callClock?.frozenRemaining !== null && callClock?.frozenRemaining !== undefined;
+
+  const handleStopCallClock = async () => {
+    if (!sessionId) return;
+    try {
+      const res = await api.post(`/sessions/${sessionId}/stop-call-clock`);
+      setCallClock((prev) => (prev ? { ...prev, frozenRemaining: res.data.data.current_call_frozen_remaining } : prev));
+    } catch (err) {
+      console.error('Failed to stop call clock:', err);
+      toast.error('Failed to stop timer');
+    }
+  };
+
   const callClockBadge = !readOnly && callClock && callTimeRemaining !== null && (
-    <div
-      className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 font-mono text-xs sm:text-sm font-bold tabular-nums ${
-        callTimeRemaining === 0 || callTimeRemaining <= 10 ? 'text-red-400 animate-pulse' : 'text-white'
-      }`}
-      title={`${callClock.athleteName} — called to platform`}
-    >
-      <Timer size={13} className="shrink-0" />
-      <span className="hidden sm:inline truncate max-w-[110px] font-sans font-semibold">{callClock.athleteName}</span>
-      <span>
-        {callTimeRemaining === 0
-          ? 'TIME'
-          : `${Math.floor(callTimeRemaining / 60)}:${String(callTimeRemaining % 60).padStart(2, '0')}`}
-      </span>
+    <div className="flex items-center gap-1.5">
+      <div
+        className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 font-mono text-xs sm:text-sm font-bold tabular-nums ${
+          isCallClockStopped
+            ? 'text-slate-300'
+            : callTimeRemaining === 0 || callTimeRemaining <= 10
+              ? 'text-red-400 animate-pulse'
+              : 'text-white'
+        }`}
+        title={`${callClock.athleteName} — called to platform${isCallClockStopped ? ' (timer stopped)' : ''}`}
+      >
+        <Timer size={13} className="shrink-0" />
+        <span className="hidden sm:inline truncate max-w-[110px] font-sans font-semibold">{callClock.athleteName}</span>
+        <span>
+          {callTimeRemaining === 0
+            ? 'TIME'
+            : `${Math.floor(callTimeRemaining / 60)}:${String(callTimeRemaining % 60).padStart(2, '0')}`}
+        </span>
+        {isCallClockStopped && <span className="text-[10px] uppercase tracking-wide text-slate-400">Stopped</span>}
+      </div>
+      {!isCallClockStopped && (
+        <button
+          onClick={handleStopCallClock}
+          className="px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md bg-red-500/90 hover:bg-red-500 text-white transition-colors"
+          title="Stop the timer in place (athlete stays called, screens keep showing the stopped time)"
+        >
+          Stop
+        </button>
+      )}
     </div>
   );
 
@@ -672,6 +708,7 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
 
   const intervalTimerButton = !readOnly && controlGroup('Timer', (
     <>
+      {makeIntervalTimerButton(60, '1 Min')}
       {makeIntervalTimerButton(120, '2 Min')}
       {makeIntervalTimerButton(600, '10 Min')}
       {screenTargetSelect(intervalTimerTargetSelection, setIntervalTimerTargetSelection, 'Which screen(s) the timer should take over')}
@@ -809,12 +846,19 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
 
       // IMMEDIATE save to backend (no delay to prevent data loss)
       try {
+        const resolvedWeight = attemptData.weight || attemptData.requested_weight;
+        if (!resolvedWeight) {
+          toast.error('Enter a weight before saving this attempt');
+          setSaving(false);
+          return;
+        }
+
         const payload = {
           athlete_id: attemptData.athlete_id,
           session_id: sessionId,
           lift_type: attemptData.lift_type,
           attempt_number: attemptData.attempt_number,
-          weight: attemptData.weight || attemptData.requested_weight,
+          weight: resolvedWeight,
           result: attemptData.result || 'pending',
           edit_count: attemptData.edit_count ?? 0,
         };
@@ -1240,48 +1284,12 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
     );
   }
 
-  // While the interval timer is running, the Scoreboard screen is fully
-  // replaced with a full-screen countdown instead of the attempt grid.
-  if (readOnly && intervalTimer?.active && intervalTimer?.target !== 'intro' && intervalTimeRemaining !== null) {
-    const im = Math.floor(intervalTimeRemaining / 60);
-    const is = intervalTimeRemaining % 60;
-    const intervalUrgent = intervalTimeRemaining <= 10;
-    return (
-      <div
-        className="h-screen w-screen flex flex-col items-center justify-center overflow-hidden relative"
-        style={{ backgroundColor: '#000000' }}
-      >
-        <div className="absolute top-6 right-6 w-10 h-10 sm:w-12 sm:h-12 bg-white rounded-lg flex items-center justify-center p-1.5 shadow-lg">
-          <img
-            src="/lifting-social-logo.svg"
-            alt="Lifting Social"
-            className="w-full h-full object-contain"
-          />
-        </div>
-        <div
-          className="font-bold uppercase tracking-[0.3em]"
-          style={{ color: 'rgba(255,255,255,0.6)', fontSize: '2.2vw', marginBottom: '2vh' }}
-        >
-          {intervalTimeRemaining === 0 ? "Time's Up" : 'Break Time'}
-        </div>
-        <div
-          className={`font-black font-mono tabular-nums ${intervalUrgent && intervalTimeRemaining > 0 ? 'animate-pulse' : ''}`}
-          style={{ color: intervalTimeRemaining === 0 || intervalUrgent ? '#dc2626' : '#ffffff', fontSize: '18vw', lineHeight: 1 }}
-        >
-          {String(im).padStart(2, '0')}:{String(is).padStart(2, '0')}
-        </div>
-
-        <button
-          onClick={onToggleFullscreen}
-          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors text-sm font-medium opacity-0 hover:opacity-100 focus:opacity-100"
-          title={browserFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-        >
-          {browserFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          {browserFullscreen ? 'Exit' : 'Full Screen'}
-        </button>
-      </div>
-    );
-  }
+  // While the interval timer is running, a full-screen countdown overlay
+  // covers the attempt grid below the header — kept as an overlay (not an
+  // early return) so the header, including the Intro-preview corner card,
+  // stays visible above it.
+  const showBreakTimerOverlay =
+    readOnly && intervalTimer?.active && intervalTimer?.target !== 'intro' && intervalTimeRemaining !== null;
 
   return (
     <div className={`${isFullscreen ? 'h-screen w-screen overflow-hidden flex flex-col min-h-0' : 'min-h-screen'} ${readOnly && isFullscreen ? 'bg-slate-950' : 'bg-slate-100 dark:bg-zinc-900'} ${isFullscreen ? 'p-0' : 'p-2'}`}>
@@ -1406,24 +1414,18 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
         <div
           className={
             readOnly
-              ? 'shadow-lg py-3 px-4 sm:px-6 flex items-center justify-between gap-4 relative'
+              ? 'shadow-lg py-3 px-4 sm:px-6 flex items-center justify-between gap-4 relative z-40'
               : 'bg-white dark:bg-zinc-800 shadow-md p-2 sm:p-3 md:p-4 flex items-center justify-between gap-4 border-b border-slate-200 dark:border-zinc-700 relative'
           }
           style={readOnly ? {
             background: 'linear-gradient(to bottom, #0c3b47, #082933)',
           } : undefined}
         >
-          {readOnly && session?.competition?.logo_url ? (
-            <div className="hidden md:flex items-center justify-center z-10 shrink-0 bg-white rounded-full shadow-md w-14 h-14 sm:w-16 sm:h-16 p-1.5">
-              <img
-                src={session.competition.logo_url}
-                alt="Event Logo"
-                className="max-w-full max-h-full object-contain"
-              />
+          {readOnly && (
+            <div className="hidden md:flex items-center justify-center z-10 shrink-0 bg-white rounded-lg shadow-md w-14 h-14 sm:w-16 sm:h-16 p-1.5">
+              <img src="/lifting-social-logo.svg" alt="Lifting Social" className="max-w-full max-h-full object-contain" />
             </div>
-          ) : readOnly ? (
-            <div className="hidden md:block w-14 sm:w-16 shrink-0" />
-          ) : null}
+          )}
 
           <div className={`flex flex-col gap-0.5 min-w-0 flex-1 z-10 ${readOnly ? 'items-center text-center' : ''}`}>
             {readOnly ? (
@@ -1447,11 +1449,7 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
             )}
           </div>
 
-          {readOnly && (
-            <div className="hidden md:flex items-center justify-center z-10 shrink-0 bg-white rounded-full shadow-md w-16 h-16 sm:w-20 sm:h-20 p-2">
-              <img src="/lifting-social-logo.svg" alt="Lifting Social" className="max-w-full max-h-full object-contain" />
-            </div>
-          )}
+          {readOnly && <IntroPreviewCard />}
 
           {!readOnly && (callClockBadge || intervalTimerBadge || intervalTimerButton || defaultScreenButton || athleteIntroButton) && (
             <div className="shrink-0 z-20">
@@ -1487,6 +1485,34 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
           )}
         </div>
       )}
+
+      {/* Break timer overlay — covers the attempt grid below the header
+          while the interval timer is running; the header (and its corner
+          Intro-preview card) stays visible above it via z-index. */}
+      {showBreakTimerOverlay && (() => {
+        const im = Math.floor(intervalTimeRemaining / 60);
+        const is = intervalTimeRemaining % 60;
+        const intervalUrgent = intervalTimeRemaining <= 10;
+        return (
+          <div
+            className="fixed inset-0 z-30 flex flex-col items-center justify-center overflow-hidden"
+            style={{ backgroundColor: '#000000' }}
+          >
+            <div
+              className="font-bold uppercase tracking-[0.3em]"
+              style={{ color: 'rgba(255,255,255,0.6)', fontSize: '2.2vw', marginBottom: '2vh' }}
+            >
+              {intervalTimeRemaining === 0 ? "Time's Up" : 'Break Time'}
+            </div>
+            <div
+              className={`font-black font-mono tabular-nums ${intervalUrgent && intervalTimeRemaining > 0 ? 'animate-pulse' : ''}`}
+              style={{ color: intervalTimeRemaining === 0 || intervalUrgent ? '#dc2626' : '#ffffff', fontSize: '18vw', lineHeight: 1 }}
+            >
+              {String(im).padStart(2, '0')}:{String(is).padStart(2, '0')}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Next Lifter Panel - Live Update with Timer - Optimized for fullscreen */}
       {recommendationsOn && nextLifter && (

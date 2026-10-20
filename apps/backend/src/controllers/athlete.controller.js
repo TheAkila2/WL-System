@@ -13,7 +13,7 @@ const WEIGHT_CATEGORIES = {
     { category: '88', min: 79.01, max: 88 },
     { category: '94', min: 88.01, max: 94 },
     { category: '110', min: 94.01, max: 110 },
-    { category: '110+', min: 110.01, max: Infinity }
+    { category: '+110', min: 110.01, max: Infinity }
   ],
   female: [
     { category: '48', min: 0, max: 48 },
@@ -23,7 +23,7 @@ const WEIGHT_CATEGORIES = {
     { category: '69', min: 63.01, max: 69 },
     { category: '77', min: 69.01, max: 77 },
     { category: '86', min: 77.01, max: 86 },
-    { category: '86+', min: 86.01, max: Infinity }
+    { category: '+86', min: 86.01, max: Infinity }
   ]
 };
 
@@ -221,7 +221,10 @@ export const createAthlete = async (req, res, next) => {
 
 export const updateAthlete = async (req, res, next) => {
   try {
-    // Validate bodyweight against weight category if body_weight is being updated
+    // Validate bodyweight against weight category if body_weight is being updated.
+    // Officials can override an out-of-range weight, so this only attaches a
+    // warning to the response — it must not block the save below.
+    let weightValidation = null;
     if (req.body.body_weight) {
       // Get athlete's current data to check gender and weight category
       const { data: athlete } = await supabase
@@ -229,33 +232,26 @@ export const updateAthlete = async (req, res, next) => {
         .select('gender, weight_category')
         .eq('id', req.params.id)
         .single();
-      
+
       if (athlete) {
         const gender = req.body.gender || athlete.gender;
         const weightCategory = req.body.weight_category || athlete.weight_category;
-        
+
         const validation = validateWeightCategory(
           parseFloat(req.body.body_weight),
           weightCategory,
           gender
         );
-        
+
         if (!validation.valid) {
-          // Return warning but allow update (officials can override)
-          res.status(200).json({
-            success: true,
-            data: null,
-            warning: validation.message,
-            weightValidation: {
-              valid: false,
-              overweight: validation.overweight || false,
-              underweight: validation.underweight || false,
-              excess: validation.excess || null,
-              message: validation.message,
-              requiresReweigh: validation.overweight, // IWF allows 2-hour reweigh
-            }
-          });
-          return;
+          weightValidation = {
+            valid: false,
+            overweight: validation.overweight || false,
+            underweight: validation.underweight || false,
+            excess: validation.excess || null,
+            message: validation.message,
+            requiresReweigh: validation.overweight, // IWF allows 2-hour reweigh
+          };
         }
       }
     }
@@ -290,6 +286,7 @@ export const updateAthlete = async (req, res, next) => {
     res.status(200).json({
       success: true,
       data: data[0],
+      ...(weightValidation && { warning: weightValidation.message, weightValidation }),
     });
   } catch (error) {
     next(error);

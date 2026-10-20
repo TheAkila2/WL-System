@@ -1,5 +1,6 @@
 import db, { supabase } from '../services/database.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { emitToSession } from '../socket/index.js';
 
 export const getAttempts = async (req, res, next) => {
   try {
@@ -93,6 +94,7 @@ export const validateAttempt = async (req, res, next) => {
           current_call_attempt_number: null,
           current_call_weight: null,
           current_call_at: null,
+          current_call_frozen_remaining: null,
         })
         .eq('id', attempt.session_id)
         .eq('current_call_athlete_id', attempt.athlete_id)
@@ -100,6 +102,7 @@ export const validateAttempt = async (req, res, next) => {
         .maybeSingle();
 
       if (!clearError && clearedSession) {
+        emitToSession(attempt.session_id, 'session:updated', clearedSession);
         req.app.get('io').emit('athlete:call:cleared', { session_id: attempt.session_id });
       }
     }

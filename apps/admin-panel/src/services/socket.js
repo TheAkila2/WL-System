@@ -8,6 +8,9 @@ class SocketService {
   }
 
   connect() {
+    if (this.socket?.connected || this.socket?.active) {
+      return this.socket;
+    }
     this.socket = io(SOCKET_URL, {
       autoConnect: true,
     });

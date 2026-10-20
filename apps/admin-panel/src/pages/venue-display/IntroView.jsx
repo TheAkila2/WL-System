@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import api from '../../services/api';
 import { supabase } from '../../services/supabaseClient';
+import socketService from '../../services/socket';
 import useActiveSession from '../../hooks/useActiveSession';
 
 const LIFT_LABEL = {
@@ -13,6 +14,9 @@ const POLL_INTERVAL_MS = 3000;
 const DEFAULT_ATTEMPT_SECONDS = 60;
 
 export default function IntroView() {
+  // ?compact=1 hides the attempt/weight block — used by the Scoreboard
+  // header's mini preview card, which embeds this exact page via iframe.
+  const compact = new URLSearchParams(window.location.search).get('compact') === '1';
   const { sessionId, loading: activeSessionLoading } = useActiveSession();
   const [call, setCall] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -63,6 +67,15 @@ export default function IntroView() {
       setCall(null);
       return;
     }
+
+    // Frozen state can change (Stop button) without current_call_at changing,
+    // so it's applied unconditionally, separate from the refetch-guard below.
+    setCall((prev) =>
+      prev && prev.athlete_id === session.current_call_athlete_id
+        ? { ...prev, frozenRemaining: session.current_call_frozen_remaining ?? null }
+        : prev
+    );
+
     // Avoid redundant refetches if the call hasn't actually changed.
     if (lastCallAtRef.current === session.current_call_at) return;
     lastCallAtRef.current = session.current_call_at;
@@ -85,6 +98,7 @@ export default function IntroView() {
         weight: session.current_call_weight,
         duration_seconds: session.current_call_duration_seconds,
         called_at: session.current_call_at,
+        frozenRemaining: session.current_call_frozen_remaining ?? null,
       });
     } catch (err) {
       console.error('Failed to load called athlete:', err);
@@ -178,11 +192,37 @@ export default function IntroView() {
     };
   }, [sessionId, applySession, fetchSession]);
 
+  // Fast path: the backend already re-broadcasts every session row change as
+  // a `session:updated` Socket.IO event (apps/backend/src/socket/index.js).
+  // This is typically much lower latency than the Supabase realtime
+  // subscription above, which stays in place as a fallback if the socket
+  // ever disconnects.
+  useEffect(() => {
+    if (!sessionId) return;
+    socketService.connect();
+    socketService.joinSession(sessionId);
+
+    const handleSessionUpdated = (session) => {
+      if (session?.id === sessionId) applySession(session);
+    };
+    socketService.on('session:updated', handleSessionUpdated);
+
+    return () => {
+      socketService.off('session:updated', handleSessionUpdated);
+      socketService.leaveSession(sessionId);
+    };
+  }, [sessionId, applySession]);
+
   // Clock countdown — derived purely from the call timestamp so it stays in
   // sync even if this tab reconnects or the realtime push is delayed.
   useEffect(() => {
     if (!call?.called_at) {
       setTimeRemaining(null);
+      return;
+    }
+    // Frozen (stopped) clock: hold the fixed value, don't tick.
+    if (call.frozenRemaining !== null && call.frozenRemaining !== undefined) {
+      setTimeRemaining(call.frozenRemaining);
       return;
     }
     const duration = call.duration_seconds || DEFAULT_ATTEMPT_SECONDS;
@@ -195,7 +235,7 @@ export default function IntroView() {
     tick();
     const interval = setInterval(tick, 250);
     return () => clearInterval(interval);
-  }, [call?.called_at, call?.duration_seconds]);
+  }, [call?.called_at, call?.duration_seconds, call?.frozenRemaining]);
 
   // Break timer countdown — same mechanism as the call clock above.
   useEffect(() => {
@@ -244,7 +284,7 @@ export default function IntroView() {
             <img src="/lifting-social-logo.svg" alt="Lifting Social" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
           </div>
         ) : (
-          <img src="/lifting-social-logo.svg" alt="Lifting Social" className="w-24 h-24 sm:w-36 sm:h-36 object-contain" />
+          <img src="/lifting-social-logo.svg" alt="Lifting Social" className="w-[18rem] h-[18rem] sm:w-[23rem] sm:h-[23rem] object-contain" />
         )}
         <button
           onClick={handleToggleFullscreen}
@@ -314,20 +354,22 @@ export default function IntroView() {
       style={{ backgroundColor: '#000000' }}
     >
       {/* Weight class eyebrow */}
-      <div className="flex items-center gap-6 shrink-0">
-        <span className="h-px" style={{ width: '6vw', backgroundColor: 'rgba(255,255,255,0.4)' }} />
-        <span
-          className="font-bold uppercase tracking-[0.3em]"
-          style={{ color: '#ffffff', fontSize: '2vw' }}
-        >
-          {call.weight_category}KG Class
-        </span>
-        <span className="h-px" style={{ width: '6vw', backgroundColor: 'rgba(255,255,255,0.4)' }} />
-      </div>
+      {!compact && (
+        <div className="flex items-center gap-6 shrink-0">
+          <span className="h-px" style={{ width: '6vw', backgroundColor: 'rgba(255,255,255,0.4)' }} />
+          <span
+            className="font-bold uppercase tracking-[0.3em]"
+            style={{ color: '#ffffff', fontSize: '2vw' }}
+          >
+            {call.weight_category}KG Class
+          </span>
+          <span className="h-px" style={{ width: '6vw', backgroundColor: 'rgba(255,255,255,0.4)' }} />
+        </div>
+      )}
 
       {/* Athlete identity */}
       <div className="flex-1 flex flex-col items-center justify-center text-center w-full min-h-0">
-        {call.team_name && (
+        {!compact && call.team_name && (
           <div
             className="font-semibold tracking-wide uppercase"
             style={{ color: 'rgba(255,255,255,0.6)', fontSize: '2.2vw', marginBottom: '1.5vh' }}
@@ -348,40 +390,42 @@ export default function IntroView() {
         className="w-full rounded-2xl overflow-hidden flex shadow-2xl shrink-0"
         style={{ border: '1px solid rgba(255,255,255,0.1)' }}
       >
-        <div className="flex-1 text-center" style={{ backgroundColor: 'rgba(255,255,255,0.06)', padding: '3vh 2vw' }}>
-          <div
-            className="uppercase tracking-widest"
-            style={{ color: 'rgba(255,255,255,0.45)', fontSize: '1.1vw', marginBottom: '1vh' }}
-          >
-            Attempt {call.attempt_number} · {LIFT_LABEL[call.lift_type] || call.lift_type}
+        {!compact && (
+          <div className="flex-1 text-center" style={{ backgroundColor: 'rgba(255,255,255,0.06)', padding: '3vh 2vw' }}>
+            <div
+              className="uppercase tracking-widest"
+              style={{ color: 'rgba(255,255,255,0.45)', fontSize: '1.1vw', marginBottom: '1vh' }}
+            >
+              Attempt {call.attempt_number} · {LIFT_LABEL[call.lift_type] || call.lift_type}
+            </div>
+            <div className="font-black tabular-nums" style={{ color: '#ffffff', fontSize: '7vw' }}>
+              {call.weight}
+              <span className="font-bold" style={{ color: 'rgba(255,255,255,0.45)', fontSize: '2.5vw', marginLeft: '0.5vw' }}>kg</span>
+            </div>
           </div>
-          <div className="font-black tabular-nums" style={{ color: '#ffffff', fontSize: '7vw' }}>
-            {call.weight}
-            <span className="font-bold" style={{ color: 'rgba(255,255,255,0.45)', fontSize: '2.5vw', marginLeft: '0.5vw' }}>kg</span>
-          </div>
-        </div>
+        )}
 
         {timeRemaining !== null && (
           <div
             className={`flex-1 text-center transition-colors ${clockUrgent && timeRemaining > 0 ? 'animate-pulse' : ''}`}
             style={{
               backgroundColor: timeRemaining === 0 || clockUrgent ? '#dc2626' : '#ffffff',
-              padding: '3vh 2vw',
+              padding: compact ? '0 2vw' : '3vh 2vw',
             }}
           >
             <div
               className="uppercase tracking-widest"
               style={{
                 color: timeRemaining === 0 || clockUrgent ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.5)',
-                fontSize: '1.1vw',
-                marginBottom: '1vh',
+                fontSize: compact ? '1.6vw' : '1.1vw',
+                marginBottom: compact ? '0.2vh' : '1vh',
               }}
             >
               Clock
             </div>
             <div
               className="font-black font-mono tabular-nums"
-              style={{ color: timeRemaining === 0 || clockUrgent ? '#ffffff' : '#000000', fontSize: '7vw' }}
+              style={{ color: timeRemaining === 0 || clockUrgent ? '#ffffff' : '#000000', fontSize: compact ? '13vw' : '7vw' }}
             >
               {timeRemaining === 0 ? 'TIME' : clockText}
             </div>
@@ -390,7 +434,7 @@ export default function IntroView() {
       </div>
 
       {/* Season-to-date bests */}
-      {hasPriorResult && (
+      {!compact && hasPriorResult && (
         <div className="flex gap-16 shrink-0" style={{ marginTop: '2.5vh' }}>
           <StatBlock label="Best Snatch" value={call.best_snatch ? `${call.best_snatch} kg` : '—'} />
           <StatBlock label="Best Clean & Jerk" value={call.best_clean_and_jerk ? `${call.best_clean_and_jerk} kg` : '—'} />
