@@ -18,7 +18,9 @@ export default function Competitions() {
     registration_open: false,
     preliminary_entry_open: false,
     final_entry_open: false,
+    is_published: true,
     image_url: '',
+    logo_url: '',
   });
 
   useEffect(() => {
@@ -45,7 +47,9 @@ export default function Competitions() {
           registration_open: data.registration_open || false,
           preliminary_entry_open: data.preliminary_entry_open || false,
           final_entry_open: data.final_entry_open || false,
+          is_published: data.is_published !== false,
           image_url: data.image_url || '',
+          logo_url: data.logo_url || '',
         });
       } else {
         // No competition exists, enable editing mode to create one
@@ -77,10 +81,12 @@ export default function Competitions() {
         registration_open: formData.registration_open,
         preliminary_entry_open: formData.preliminary_entry_open,
         final_entry_open: formData.final_entry_open,
+        is_published: formData.is_published,
         organizer: formData.organizer,
         description: formData.description,
         status: formData.status,
         image_url: formData.image_url,
+        logo_url: formData.logo_url,
       };
 
       console.log('📝 Form data:', JSON.parse(JSON.stringify(formData)));
@@ -160,7 +166,9 @@ export default function Competitions() {
         registration_open: competition.registration_open || false,
         preliminary_entry_open: competition.preliminary_entry_open || false,
         final_entry_open: competition.final_entry_open || false,
+        is_published: competition.is_published !== false,
         image_url: competition.image_url || '',
+        logo_url: competition.logo_url || '',
       });
       setEditing(false);
     }
@@ -358,7 +366,59 @@ export default function Competitions() {
                 />
               </div>
             </div>
-            
+
+            {/* Event Logo Upload - shown alongside the platform logo on venue display screens */}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-2">
+                Event Logo
+              </label>
+              <p className="text-xs text-slate-500 dark:text-zinc-500 mb-2">
+                Shown in the corner of the live scoreboard screen, alongside the platform logo.
+              </p>
+              <div className="space-y-2">
+                {formData.logo_url && (
+                  <div className="relative inline-block">
+                    <img
+                      src={formData.logo_url}
+                      alt="Event Logo"
+                      className="h-32 w-auto rounded-lg border border-slate-200 dark:border-zinc-700 object-contain bg-white p-2"
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        if (formData.logo_url && formData.logo_url.includes('supabase')) {
+                          const urlParts = formData.logo_url.split('/');
+                          const pathIndex = urlParts.findIndex(part => part === 'competitions');
+                          if (pathIndex !== -1) {
+                            const path = urlParts.slice(pathIndex + 1).join('/');
+                            api.delete('/uploads/competitions/delete-image', {
+                              data: { path }
+                            }).catch(err => console.warn('Could not delete from server:', err));
+                          }
+                        }
+                        setFormData({ ...formData, logo_url: '' });
+                      }}
+                      className="absolute -top-2 -right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
+                      title="Remove logo"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+                <ImageUpload
+                  currentImageUrl={formData.logo_url}
+                  uploadEndpoint="/uploads/competitions/upload-image"
+                  onUploadSuccess={(data) => {
+                    setFormData({ ...formData, logo_url: data.url });
+                    toast.success('Logo uploaded successfully');
+                  }}
+                  label="Upload Event Logo"
+                  maxSizeMB={5}
+                />
+              </div>
+            </div>
+
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-2">
                 Status
@@ -380,6 +440,29 @@ export default function Competitions() {
                 Website Integration (Lifting Social)
               </h3>
               
+              {/* Public Visibility */}
+              <div className="space-y-4 mb-6">
+                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-zinc-800/50 rounded-lg">
+                  <div>
+                    <label className="text-sm font-medium text-slate-900 dark:text-white">
+                      Show in Lifting Social Events List
+                    </label>
+                    <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
+                      Turn off to hide this competition from the public events page on the website. It stays fully functional for registration links already shared directly.
+                    </p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.is_published !== false}
+                      onChange={(e) => setFormData({ ...formData, is_published: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-300 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                  </label>
+                </div>
+              </div>
+
               {/* Registration Period */}
               <div className="space-y-4 mb-6">
                 <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-zinc-800/50 rounded-lg">

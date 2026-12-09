@@ -1,6 +1,7 @@
 import { supabase } from '../services/database.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { syncSessionCatalogByCompetition } from '../services/liftingSocialSync.service.js';
+import { emitToSession } from '../socket/index.js';
 
 /**
  * Auto-assign athletes to a session based on weight category and gender
@@ -434,6 +435,361 @@ export const getSessionAthletes = async (req, res, next) => {
       success: true,
       athletes: data || [],
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Call an athlete to the platform for an upcoming attempt (live display intro screen)
+ * POST /api/sessions/:id/call-athlete
+ */
+export const callAthleteToStage = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { athleteId, liftType, attemptNumber, weight } = req.body;
+
+    if (!athleteId || !liftType || !attemptNumber || !weight) {
+      throw new AppError('athleteId, liftType, attemptNumber, and weight are required', 400);
+    }
+
+    // IWF clock rule: 1 minute by default, 2 minutes if this athlete is taking
+    // back-to-back attempts (the last completed attempt in the session was theirs too).
+    const { data: lastAttempt } = await supabase
+      .from('attempts')
+      .select('athlete_id')
+      .eq('session_id', id)
+      .in('result', ['good', 'no-lift'])
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const durationSeconds = lastAttempt?.athlete_id === athleteId ? 120 : 60;
+
+    const { data: session, error: sessionError } = await supabase
+      .from('sessions')
+      .update({
+        current_call_athlete_id: athleteId,
+        current_call_lift_type: liftType,
+        current_call_attempt_number: attemptNumber,
+        current_call_weight: weight,
+        current_call_at: new Date().toISOString(),
+        current_call_duration_seconds: durationSeconds,
+        current_call_frozen_remaining: null,
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (sessionError) throw new AppError(sessionError.message, 400);
+    if (!session) throw new AppError('Session not found', 404);
+
+    // Fire immediately so venue displays don't wait on the athlete-detail
+    // fetch below (or on Supabase's own realtime round-trip) to find out.
+    emitToSession(id, 'session:updated', session);
+
+    const { data: athlete, error: athleteError } = await supabase
+      .from('athletes')
+      .select(`
+        id,
+        name,
+        country,
+        weight_category,
+        photo_url,
+        team_id,
+        teams ( name, logo_url )
+      `)
+      .eq('id', athleteId)
+      .single();
+
+    if (athleteError) throw new AppError(athleteError.message, 400);
+    if (!athlete) throw new AppError('Athlete not found', 404);
+
+    const payload = {
+      session_id: id,
+      session_name: session.name,
+      session_number: session.session_number,
+      athlete_id: athlete.id,
+      athlete_name: athlete.name,
+      country: athlete.country,
+      weight_category: athlete.weight_category,
+      photo_url: athlete.photo_url,
+      team_name: athlete.teams?.name || null,
+      team_logo: athlete.teams?.logo_url || null,
+      lift_type: liftType,
+      attempt_number: attemptNumber,
+      weight,
+      called_at: session.current_call_at,
+      duration_seconds: durationSeconds,
+    };
+
+    req.app.get('io').emit('athlete:called', payload);
+
+    res.status(200).json({
+      success: true,
+      data: payload,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Freeze the current platform call's clock in place (athlete stays called,
+ * countdown stops and holds whatever time was left). Distinct from
+ * clear-call, which removes the call entirely.
+ * POST /api/sessions/:id/stop-call-clock
+ */
+export const stopCallClock = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const { data: existing, error: fetchError } = await supabase
+      .from('sessions')
+      .select('current_call_at, current_call_duration_seconds')
+      .eq('id', id)
+      .single();
+
+    if (fetchError) throw new AppError(fetchError.message, 400);
+    if (!existing) throw new AppError('Session not found', 404);
+    if (!existing.current_call_at) throw new AppError('No athlete is currently called', 400);
+
+    const duration = existing.current_call_duration_seconds || 60;
+    const elapsed = (Date.now() - new Date(existing.current_call_at).getTime()) / 1000;
+    const frozenRemaining = Math.max(0, Math.ceil(duration - elapsed));
+
+    const { data: session, error } = await supabase
+      .from('sessions')
+      .update({ current_call_frozen_remaining: frozenRemaining })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new AppError(error.message, 400);
+
+    emitToSession(id, 'session:updated', session);
+    req.app.get('io').emit('athlete:call:stopped', { session_id: id, frozen_remaining: frozenRemaining });
+
+    res.status(200).json({
+      success: true,
+      data: session,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Clear the current platform call for a session (back to scoreboard view)
+ * POST /api/sessions/:id/clear-call
+ */
+export const clearAthleteCall = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const { data: session, error } = await supabase
+      .from('sessions')
+      .update({
+        current_call_athlete_id: null,
+        current_call_lift_type: null,
+        current_call_attempt_number: null,
+        current_call_weight: null,
+        current_call_at: null,
+        current_call_duration_seconds: null,
+        current_call_frozen_remaining: null,
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new AppError(error.message, 400);
+    if (!session) throw new AppError('Session not found', 404);
+
+    emitToSession(id, 'session:updated', session);
+    req.app.get('io').emit('athlete:call:cleared', { session_id: id });
+
+    res.status(200).json({
+      success: true,
+      data: session,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Start the break/jury interval countdown (default 10 minutes) — takes over
+ * the Scoreboard venue display with a full-screen timer until stopped.
+ * POST /api/sessions/:id/interval-timer/start
+ */
+export const startIntervalTimer = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const duration = Number(req.body?.durationSeconds) || 600;
+    const target = ['scoreboard', 'intro', 'both'].includes(req.body?.target) ? req.body.target : 'both';
+
+    const { data: session, error } = await supabase
+      .from('sessions')
+      .update({
+        interval_timer_active: true,
+        interval_timer_started_at: new Date().toISOString(),
+        interval_timer_duration_seconds: duration,
+        interval_timer_target: target,
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new AppError(error.message, 400);
+    if (!session) throw new AppError('Session not found', 404);
+
+    emitToSession(id, 'session:updated', session);
+    req.app.get('io').emit('interval-timer:started', { session_id: id, durationSeconds: duration });
+
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Stop the break/jury interval countdown and return the Scoreboard to normal.
+ * POST /api/sessions/:id/interval-timer/stop
+ */
+export const stopIntervalTimer = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const { data: session, error } = await supabase
+      .from('sessions')
+      .update({
+        interval_timer_active: false,
+        interval_timer_started_at: null,
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new AppError(error.message, 400);
+    if (!session) throw new AppError('Session not found', 404);
+
+    emitToSession(id, 'session:updated', session);
+    req.app.get('io').emit('interval-timer:stopped', { session_id: id });
+
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Show a blank white "default screen" (centered logo) on the Scoreboard venue
+ * display — used between sessions or whenever there's nothing live to show.
+ * POST /api/sessions/:id/default-screen/start
+ */
+export const startDefaultScreen = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const target = ['scoreboard', 'intro', 'both'].includes(req.body?.target) ? req.body.target : 'both';
+    const variant = ['logo', 'image'].includes(req.body?.variant) ? req.body.variant : 'logo';
+
+    const { data: session, error } = await supabase
+      .from('sessions')
+      .update({ default_screen_active: true, default_screen_target: target, default_screen_variant: variant })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new AppError(error.message, 400);
+    if (!session) throw new AppError('Session not found', 404);
+
+    emitToSession(id, 'session:updated', session);
+    req.app.get('io').emit('default-screen:started', { session_id: id });
+
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Stop the default screen and return the Scoreboard to normal.
+ * POST /api/sessions/:id/default-screen/stop
+ */
+export const stopDefaultScreen = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const { data: session, error } = await supabase
+      .from('sessions')
+      .update({ default_screen_active: false })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new AppError(error.message, 400);
+    if (!session) throw new AppError('Session not found', 404);
+
+    emitToSession(id, 'session:updated', session);
+    req.app.get('io').emit('default-screen:stopped', { session_id: id });
+
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Manually force the athlete-introduction content onto both the Scoreboard
+ * and Intro venue screens, independent of whether a "call to platform" is
+ * currently active — pins whichever athlete was last called.
+ * POST /api/sessions/:id/athlete-intro/start
+ */
+export const startAthleteIntro = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const { data: session, error } = await supabase
+      .from('sessions')
+      .update({ athlete_intro_active: true })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new AppError(error.message, 400);
+    if (!session) throw new AppError('Session not found', 404);
+
+    emitToSession(id, 'session:updated', session);
+    req.app.get('io').emit('athlete-intro:started', { session_id: id });
+
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Stop forcing the athlete-introduction content.
+ * POST /api/sessions/:id/athlete-intro/stop
+ */
+export const stopAthleteIntro = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const { data: session, error } = await supabase
+      .from('sessions')
+      .update({ athlete_intro_active: false })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new AppError(error.message, 400);
+    if (!session) throw new AppError('Session not found', 404);
+
+    emitToSession(id, 'session:updated', session);
+    req.app.get('io').emit('athlete-intro:stopped', { session_id: id });
+
+    res.status(200).json({ success: true, data: session });
   } catch (error) {
     next(error);
   }
