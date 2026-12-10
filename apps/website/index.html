@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LiftSync - Run your weightlifting meet, fully offline</title>
+  <meta name="description" content="LiftSync manages competitions, athletes, weigh-ins, and live scoring on a single laptop - no internet connection required." />
+  <link rel="icon" type="image/png" href="/logo-mark.png" />
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+
+  <!-- Nav -->
+  <header class="fixed top-0 inset-x-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-2.5">
+        <img src="/logo-mark.png" alt="LiftSync" class="w-7 h-7 rounded-lg object-cover" />
+        <span class="flex flex-col leading-none">
+          <span class="font-display font-bold text-[18px] tracking-tight text-charcoal">LiftSync</span>
+          <span class="text-[11px] font-sans text-slate-400">by LiftingSocial</span>
+        </span>
+      </a>
+      <nav class="hidden md:flex items-center gap-8 text-[14px] font-medium font-sans text-slate-600">
+        <a href="#features" class="hover:text-charcoal transition-colors">Features</a>
+        <a href="#how-it-works" class="hover:text-charcoal transition-colors">How it works</a>
+        <a href="#trust" class="hover:text-charcoal transition-colors">Offline &amp; Secure</a>
+        <a href="#faq" class="hover:text-charcoal transition-colors">FAQ</a>
+      </nav>
+      <a href="#download" class="pill-primary !px-5 !py-2 !text-[14px]">Download</a>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="pt-40 pb-20 px-6 text-center bg-cloud">
+    <p class="eyebrow justify-center flex">LiftingSocial LiftSync</p>
+    <h1 class="hero-headline max-w-4xl mx-auto">Run your meet.<br />Offline and in sync.</h1>
+    <p class="lead max-w-2xl mx-auto mt-6">
+      LiftSync manages competitions, athletes, weigh-ins, and live scoring entirely on your laptop -
+      no internet connection required.
+    </p>
+    <div class="flex items-center justify-center gap-4 mt-8 flex-wrap">
+      <a href="#download" class="pill-primary">Download Free</a>
+      <a href="#how-it-works" class="pill-ghost">See how it works</a>
+    </div>
+    <p class="text-[13px] font-sans text-slate-500 mt-4">Free forever · No account needed · macOS &amp; Windows</p>
+
+    <div class="max-w-5xl mx-auto mt-16 rounded-2xl shadow-[0_30px_80px_-20px_rgba(11,19,64,0.25)] overflow-hidden border border-slate-200">
+      <img src="/hero-screenshot.png" alt="LiftSync dashboard" class="w-full" />
+    </div>
+  </section>
+
+  <!-- Problem -->
+  <section class="section">
+    <p class="eyebrow justify-center flex">The Problem</p>
+    <h2 class="headline text-center mb-4">Running a meet<br class="hidden sm:block" /> shouldn't feel like this.</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mt-16">
+      <div class="card">
+        <div class="icon-circle mb-4"><span class="w-2 h-2 rounded-full bg-accent"></span></div>
+        <h3 class="font-display font-semibold text-[18px] mb-2 text-charcoal">No signal at the venue</h3>
+        <p class="text-slate-600 text-[15px] leading-relaxed font-body">Spreadsheets and shared sign-in sheets break down the moment the venue wifi drops mid-session.</p>
+      </div>
+      <div class="card">
+        <div class="icon-circle mb-4"><span class="w-2 h-2 rounded-full bg-accent"></span></div>
+        <h3 class="font-display font-semibold text-[18px] mb-2 text-charcoal">Manual math, manual mistakes</h3>
+        <p class="text-slate-600 text-[15px] leading-relaxed font-body">Calculating Sinclair totals and rankings by hand invites errors under pressure, in front of a crowd.</p>
+      </div>
+      <div class="card">
+        <div class="icon-circle mb-4"><span class="w-2 h-2 rounded-full bg-accent"></span></div>
+        <h3 class="font-display font-semibold text-[18px] mb-2 text-charcoal">Referee decisions get lost</h3>
+        <p class="text-slate-600 text-[15px] leading-relaxed font-body">No clean, timestamped record of 2-of-3 majority calls as they happen.</p>
+      </div>
+      <div class="card">
+        <div class="icon-circle mb-4"><span class="w-2 h-2 rounded-full bg-accent"></span></div>
+        <h3 class="font-display font-semibold text-[18px] mb-2 text-charcoal">Athletes don't know where they stand</h3>
+        <p class="text-slate-600 text-[15px] leading-relaxed font-body">No live leaderboard the venue, coaches, or athletes can actually see.</p>
+      </div>
+      <div class="card">
+        <div class="icon-circle mb-4"><span class="w-2 h-2 rounded-full bg-accent"></span></div>
+        <h3 class="font-display font-semibold text-[18px] mb-2 text-charcoal">Juggling multiple sessions</h3>
+        <p class="text-slate-600 text-[15px] leading-relaxed font-body">Snatch, clean &amp; jerk, lifting order, weigh-in - tracked separately, easy to lose track of.</p>
+      </div>
+      <div class="card">
+        <div class="icon-circle mb-4"><span class="w-2 h-2 rounded-full bg-accent"></span></div>
+        <h3 class="font-display font-semibold text-[18px] mb-2 text-charcoal">Your data, someone else's server</h3>
+        <p class="text-slate-600 text-[15px] leading-relaxed font-body">Not every federation wants their competition data to leave the building.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section id="how-it-works" class="bg-cloud">
+    <div class="section">
+      <p class="eyebrow justify-center flex">How It Works</p>
+      <h2 class="headline text-center mb-16">One app. Three steps.</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div>
+          <div class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center font-display font-bold mb-4">1</div>
+          <h3 class="font-display font-semibold text-[18px] mb-2 text-charcoal">Set up your competition</h3>
+          <p class="text-slate-600 text-[15px] leading-relaxed font-body">Add your competition, teams, and athletes once - LiftSync handles the rest.</p>
+        </div>
+        <div>
+          <div class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center font-display font-bold mb-4">2</div>
+          <h3 class="font-display font-semibold text-[18px] mb-2 text-charcoal">Weigh in &amp; build sessions</h3>
+          <p class="text-slate-600 text-[15px] leading-relaxed font-body">Record body weight and opening attempts - lifting order is calculated automatically.</p>
+        </div>
+        <div>
+          <div class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center font-display font-bold mb-4">3</div>
+          <h3 class="font-display font-semibold text-[18px] mb-2 text-charcoal">Score live with the Technical Panel</h3>
+          <p class="text-slate-600 text-[15px] leading-relaxed font-body">Enter attempts and referee decisions - the leaderboard updates instantly for everyone in the room.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" class="section">
+    <p class="eyebrow justify-center flex">Features</p>
+    <h2 class="headline text-center mb-16">Everything a meet director needs.</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div class="card !p-6">
+        <h3 class="font-display font-semibold mb-1.5 text-charcoal">Competitions &amp; Teams</h3>
+        <p class="text-slate-600 text-[14px] leading-relaxed font-body">Manage your event, clubs, and federations in one place.</p>
+      </div>
+      <div class="card !p-6">
+        <h3 class="font-display font-semibold mb-1.5 text-charcoal">Athletes &amp; Weigh-In</h3>
+        <p class="text-slate-600 text-[14px] leading-relaxed font-body">Weight category validation and opener declarations built in.</p>
+      </div>
+      <div class="card !p-6">
+        <h3 class="font-display font-semibold mb-1.5 text-charcoal">Sessions &amp; Lifting Order</h3>
+        <p class="text-slate-600 text-[14px] leading-relaxed font-body">Automatic lifting order, calculated per IWF rules.</p>
+      </div>
+      <div class="card !p-6">
+        <h3 class="font-display font-semibold mb-1.5 text-charcoal">Technical Panel</h3>
+        <p class="text-slate-600 text-[14px] leading-relaxed font-body">Live scoring, 2-of-3 referee majority, Sinclair, and rankings.</p>
+      </div>
+      <div class="card !p-6">
+        <h3 class="font-display font-semibold mb-1.5 text-charcoal">Fully Offline</h3>
+        <p class="text-slate-600 text-[14px] leading-relaxed font-body">A local database on your computer - nothing required online.</p>
+      </div>
+      <div class="card !p-6">
+        <h3 class="font-display font-semibold mb-1.5 text-charcoal">Website Sync <span class="text-[11px] font-normal text-accent font-sans">Optional</span></h3>
+        <p class="text-slate-600 text-[14px] leading-relaxed font-body">Push your live leaderboard to a Lifting Social event page, if you want to.</p>
+      </div>
+      <div class="card !p-6">
+        <h3 class="font-display font-semibold mb-1.5 text-charcoal">Cross-Platform</h3>
+        <p class="text-slate-600 text-[14px] leading-relaxed font-body">One app for macOS and Windows.</p>
+      </div>
+      <div class="card !p-6">
+        <h3 class="font-display font-semibold mb-1.5 text-charcoal">Your Data, Your Computer</h3>
+        <p class="text-slate-600 text-[14px] leading-relaxed font-body">Nothing is uploaded unless you choose to turn on sync.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust -->
+  <section id="trust" class="bg-navy text-white">
+    <div class="section !py-24 max-w-4xl text-center">
+      <p class="eyebrow justify-center flex !text-accent">Offline &amp; Secure</p>
+      <h2 class="headline !text-white mb-6">Built for competition day.</h2>
+      <p class="lead !text-white/70 mb-16">No wifi, no problem. LiftSync is designed to never depend on a connection you don't control.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 text-left">
+        <div class="flex gap-4">
+          <div class="w-2 h-2 rounded-full bg-accent mt-2.5 shrink-0"></div>
+          <p class="text-[15px] text-white font-body"><strong>Runs entirely offline</strong> - your venue's internet doesn't matter.</p>
+        </div>
+        <div class="flex gap-4">
+          <div class="w-2 h-2 rounded-full bg-accent mt-2.5 shrink-0"></div>
+          <p class="text-[15px] text-white font-body"><strong>Local database only</strong> - your competition data lives on your computer.</p>
+        </div>
+        <div class="flex gap-4">
+          <div class="w-2 h-2 rounded-full bg-accent mt-2.5 shrink-0"></div>
+          <p class="text-[15px] text-white font-body"><strong>Real IWF scoring rules</strong> - Sinclair coefficient and 2-of-3 referee majority built in.</p>
+        </div>
+        <div class="flex gap-4">
+          <div class="w-2 h-2 rounded-full bg-accent mt-2.5 shrink-0"></div>
+          <p class="text-[15px] text-white font-body"><strong>Website sync is opt-in</strong> - disabled by default, on only if you turn it on.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="section max-w-3xl">
+    <p class="eyebrow justify-center flex">FAQ</p>
+    <h2 class="headline text-center mb-16">Questions</h2>
+    <div class="divide-y divide-slate-200">
+      <details class="faq-item py-5 group">
+        <summary class="flex items-center justify-between cursor-pointer font-medium font-sans text-[17px] list-none text-charcoal">
+          Is LiftSync really free?
+          <span class="faq-chevron text-slate-400 transition-transform group-open:rotate-45 text-xl font-light">+</span>
+        </summary>
+        <p class="text-slate-600 text-[15px] leading-relaxed mt-3 font-body">Yes - it's free to download and use.</p>
+      </details>
+      <details class="faq-item py-5 group">
+        <summary class="flex items-center justify-between cursor-pointer font-medium font-sans text-[17px] list-none text-charcoal">
+          Does it need an internet connection?
+          <span class="faq-chevron text-slate-400 transition-transform group-open:rotate-45 text-xl font-light">+</span>
+        </summary>
+        <p class="text-slate-600 text-[15px] leading-relaxed mt-3 font-body">No. LiftSync is built offline-first. The only feature that uses the internet at all is the optional Website Sync, and it's off by default.</p>
+      </details>
+      <details class="faq-item py-5 group">
+        <summary class="flex items-center justify-between cursor-pointer font-medium font-sans text-[17px] list-none text-charcoal">
+          Where is my competition data stored?
+          <span class="faq-chevron text-slate-400 transition-transform group-open:rotate-45 text-xl font-light">+</span>
+        </summary>
+        <p class="text-slate-600 text-[15px] leading-relaxed mt-3 font-body">On your computer, in a local database. Nothing is uploaded anywhere unless you turn on Website Sync yourself.</p>
+      </details>
+      <details class="faq-item py-5 group">
+        <summary class="flex items-center justify-between cursor-pointer font-medium font-sans text-[17px] list-none text-charcoal">
+          What platforms does it support?
+          <span class="faq-chevron text-slate-400 transition-transform group-open:rotate-45 text-xl font-light">+</span>
+        </summary>
+        <p class="text-slate-600 text-[15px] leading-relaxed mt-3 font-body">macOS and Windows.</p>
+      </details>
+      <details class="faq-item py-5 group">
+        <summary class="flex items-center justify-between cursor-pointer font-medium font-sans text-[17px] list-none text-charcoal">
+          What is Website Sync?
+          <span class="faq-chevron text-slate-400 transition-transform group-open:rotate-45 text-xl font-light">+</span>
+        </summary>
+        <p class="text-slate-600 text-[15px] leading-relaxed mt-3 font-body">An optional feature that pushes your live leaderboard to a Lifting Social event page while your competition is running. It's off by default - LiftSync works completely offline without it.</p>
+      </details>
+      <details class="faq-item py-5 group">
+        <summary class="flex items-center justify-between cursor-pointer font-medium font-sans text-[17px] list-none text-charcoal">
+          Can multiple computers run the same meet together?
+          <span class="faq-chevron text-slate-400 transition-transform group-open:rotate-45 text-xl font-light">+</span>
+        </summary>
+        <p class="text-slate-600 text-[15px] leading-relaxed mt-3 font-body">Not yet - LiftSync currently runs as a single local install per computer, for one meet at a time.</p>
+      </details>
+      <details class="faq-item py-5 group">
+        <summary class="flex items-center justify-between cursor-pointer font-medium font-sans text-[17px] list-none text-charcoal">
+          What happens if my laptop loses power mid-session?
+          <span class="faq-chevron text-slate-400 transition-transform group-open:rotate-45 text-xl font-light">+</span>
+        </summary>
+        <p class="text-slate-600 text-[15px] leading-relaxed mt-3 font-body">Your data is saved to disk as you go. Just reopen LiftSync and pick up exactly where you left off.</p>
+      </details>
+      <details class="faq-item py-5 group">
+        <summary class="flex items-center justify-between cursor-pointer font-medium font-sans text-[17px] list-none text-charcoal">
+          Is it built on real IWF rules?
+          <span class="faq-chevron text-slate-400 transition-transform group-open:rotate-45 text-xl font-light">+</span>
+        </summary>
+        <p class="text-slate-600 text-[15px] leading-relaxed mt-3 font-body">Yes - the Sinclair coefficient, 2-of-3 referee majority, and the standard snatch / clean &amp; jerk session flow are all built in.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- Final CTA / Download -->
+  <section id="download" class="bg-navy text-white">
+    <div class="section !max-w-none text-center">
+      <h2 class="headline !text-white mb-4">Ready to run your next meet?</h2>
+      <p class="lead !text-white/70 max-w-xl mx-auto mb-10">Public downloads are launching soon. Reach out and we'll get you early access.</p>
+      <div class="flex items-center justify-center gap-4 flex-wrap">
+        <a href="mailto:theliftingsocial@gmail.com?subject=LiftSync%20Early%20Access" class="pill-primary">Request Early Access</a>
+        <a href="https://wa.me/94764829645" target="_blank" rel="noreferrer" class="pill bg-transparent border border-white/30 text-white hover:border-white">Message us on WhatsApp</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 py-12 px-6">
+    <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between gap-8">
+      <div>
+        <div class="flex items-center gap-2 font-display font-bold text-[17px] mb-2 text-charcoal">
+          <img src="/logo-mark.png" alt="LiftSync" class="w-6 h-6 rounded-lg object-cover" />
+          LiftSync
+        </div>
+        <p class="text-[13px] text-slate-500 max-w-xs font-body">Cross-platform weightlifting competition management, fully offline.</p>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-8 text-[13px] text-slate-500 font-body">
+        <div>
+          <div class="font-semibold font-sans text-charcoal mb-2">Contact</div>
+          <a href="mailto:theliftingsocial@gmail.com" class="block hover:text-charcoal mb-1">theliftingsocial@gmail.com</a>
+          <a href="https://www.theliftingsocial.com" target="_blank" rel="noreferrer" class="block hover:text-charcoal mb-1">www.theliftingsocial.com</a>
+          <a href="https://wa.me/94764829645" target="_blank" rel="noreferrer" class="block hover:text-charcoal">+94 76 482 9645</a>
+        </div>
+      </div>
+    </div>
+    <div class="max-w-6xl mx-auto mt-10 pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <a href="https://www.theliftingsocial.com" target="_blank" rel="noreferrer" class="flex items-center gap-2 text-slate-400 hover:text-charcoal transition-colors">
+        <span class="text-[12px] font-sans">Powered by</span>
+        <img src="/liftingsocial-logo-black.png" alt="LiftingSocial" class="h-4 w-auto" />
+      </a>
+      <p class="text-[12px] text-slate-400 font-body">© 2026 LiftingSocial. All rights reserved.</p>
+    </div>
+  </footer>
+
+</body>
+</html>
