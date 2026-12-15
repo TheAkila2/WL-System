@@ -1,3 +1,4 @@
+@import '@fontsource/ubuntu/700.css';
 @import '@fontsource/outfit/600.css';
 @import '@fontsource/outfit/700.css';
 @import '@fontsource/outfit/800.css';
@@ -22,25 +23,34 @@
 
 @layer components {
   .pill {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-medium font-sans transition-colors duration-150;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-medium font-sans transition-all duration-200;
   }
   .pill-primary {
-    @apply pill bg-accent text-white hover:bg-accent-hover;
+    @apply pill bg-accent text-white hover:bg-accent-hover hover:-translate-y-0.5;
   }
   .pill-ghost {
-    @apply pill bg-transparent border border-charcoal/20 text-charcoal hover:border-charcoal/50;
+    @apply pill bg-transparent border border-charcoal/15 text-charcoal hover:border-charcoal/40 hover:-translate-y-0.5;
   }
   .section {
     @apply max-w-6xl mx-auto px-6 py-24;
   }
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white p-7 transition-colors duration-150 hover:border-accent/30;
+    @apply rounded-[22px] bg-white p-7 transition-all duration-300 hover:-translate-y-1;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -8px rgba(0, 0, 0, 0.08);
+  }
+  .card:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06), 0 16px 40px -8px rgba(0, 0, 0, 0.12);
   }
   .icon-circle {
-    @apply h-11 w-11 rounded-full border border-slate-200 flex items-center justify-center text-accent shrink-0;
+    @apply h-11 w-11 rounded-full bg-accent/10 flex items-center justify-center text-accent shrink-0;
   }
   .eyebrow {
     @apply text-sm font-semibold uppercase tracking-wider text-accent font-sans;
+  }
+  .eyebrow-brand {
+    @apply text-sm text-accent;
+    font-family: 'Ubuntu', sans-serif;
+    font-weight: 700;
   }
   .headline {
     @apply font-display font-bold tracking-tight leading-[1.1] text-charcoal;
@@ -53,5 +63,18 @@
   .lead {
     @apply font-body text-slate-600 leading-relaxed;
     font-size: clamp(18px, 2vw, 22px);
+  }
+  .glow-blob {
+    @apply absolute -z-10 rounded-full blur-3xl opacity-40 pointer-events-none;
+    background: radial-gradient(circle, rgba(35, 61, 255, 0.5), transparent 70%);
+  }
+  .reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

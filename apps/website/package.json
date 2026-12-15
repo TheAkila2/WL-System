@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/inter": "^5.3.1",
-    "@fontsource/outfit": "^5.3.1"
+    "@fontsource/outfit": "^5.3.1",
+    "@fontsource/ubuntu": "^5.3.1"
   }
 }
