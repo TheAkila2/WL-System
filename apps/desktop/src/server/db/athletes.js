@@ -6,7 +6,7 @@ const COLUMNS = [
   'coach_name', 'start_number', 'lot_number', 'session_id', 'opening_snatch', 'opening_clean_jerk',
   'best_snatch', 'best_clean_and_jerk', 'total', 'sinclair_total', 'rank', 'medal',
   'medal_manual_override', 'total_completed_at', 'body_weight_kg', 'weigh_in_date', 'weighed_in',
-  'start_weight_kg', 'weigh_in_completed_at', 'is_dq',
+  'start_weight_kg', 'weigh_in_completed_at', 'is_dq', 'photo_url',
 ];
 
 function attachRelations(db, athlete) {

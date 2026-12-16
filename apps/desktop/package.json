@@ -2,15 +2,16 @@
   "name": "liftingsocial-liftsync",
   "version": "1.0.0",
   "description": "LiftingSocial LiftSync - Cross-platform weightlifting competition management and real-time synchronization system.",
+  "author": "LiftingSocial",
   "private": true,
   "type": "module",
-  "main": "src/main/main.js",
+  "main": "src/main/main.cjs",
   "scripts": {
     "server:dev": "nodemon src/server/app.js",
     "server:start": "node src/server/app.js",
     "seed": "node src/server/db/seed/dev_seed.js",
     "electron:dev": "electron .",
-    "build:renderer": "npm run build:desktop --workspace=admin-panel",
+    "build:renderer": "npm run build --workspace=desktop-renderer",
     "dist": "npm run build:renderer && electron-builder --mac --win"
   },
   "dependencies": {
@@ -29,13 +30,16 @@
     "winston": "^3.11.0"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
+    "@electron/rebuild": "^3.6.1",
+    "app-builder-bin": "^5.0.0-alpha.10",
+    "electron": "33.4.11",
     "electron-builder": "^25.1.8",
     "nodemon": "^3.0.3"
   },
   "build": {
     "appId": "com.liftingsocial.liftsync",
     "productName": "LiftingSocial LiftSync",
+    "npmRebuild": false,
     "files": [
       "src/main/**",
       "src/server/**",
@@ -48,10 +52,12 @@
     ],
     "mac": {
       "target": "dmg",
-      "category": "public.app-category.sports"
+      "category": "public.app-category.sports",
+      "icon": "build-assets/icon.png"
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "build-assets/icon.png"
     }
   }
 }

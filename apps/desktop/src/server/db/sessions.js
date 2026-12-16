@@ -9,13 +9,30 @@ const COLUMNS = [
   'locked_phase',
 ];
 
+// weight_classes has no native array type in SQLite (unlike the original
+// Postgres TEXT[] column, which PostgREST serialized as a real JS array) -
+// stored as a JSON string, parsed back out here so the frontend always
+// sees a real array, matching what it expects.
+function parseWeightClasses(session) {
+  if (!session) return session;
+  let weightClasses = [];
+  if (session.weight_classes) {
+    try {
+      weightClasses = JSON.parse(session.weight_classes);
+    } catch {
+      weightClasses = [];
+    }
+  }
+  return { ...session, weight_classes: weightClasses };
+}
+
 function attachRelations(db, session) {
   if (!session) return session;
   const competition = db.prepare('SELECT * FROM competitions WHERE id = ?').get(session.competition_id);
   const athletes = db
     .prepare('SELECT * FROM athletes WHERE session_id = ? ORDER BY start_number ASC')
     .all(session.id);
-  return { ...session, competition, athletes };
+  return { ...parseWeightClasses(session), competition, athletes };
 }
 
 export function getAll(competitionId = null) {
@@ -32,6 +49,9 @@ export function getById(id) {
   return attachRelations(db, session);
 }
 
+// Returns the raw row (weight_classes still a JSON string) - used
+// internally by state-machine/controller logic that doesn't touch
+// weight_classes, to avoid parsing on every read.
 export function getRaw(id) {
   const db = getDb();
   return db.prepare('SELECT * FROM sessions WHERE id = ?').get(id);
@@ -41,11 +61,14 @@ export function create(input) {
   const db = getDb();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const cols = COLUMNS.filter((c) => input[c] !== undefined);
+  // Matches the original Postgres schema's `current_lift DEFAULT 'snatch'`,
+  // which SQLite's column definition here doesn't carry (see migration 0004).
+  const withDefaults = { current_lift: 'snatch', ...input };
+  const cols = COLUMNS.filter((c) => withDefaults[c] !== undefined);
   const placeholders = cols.map(() => '?').join(', ');
   db.prepare(
     `INSERT INTO sessions (id, ${cols.join(', ')}, created_at, updated_at) VALUES (?, ${placeholders}, ?, ?)`
-  ).run(id, ...cols.map((c) => input[c]), now, now);
+  ).run(id, ...cols.map((c) => withDefaults[c]), now, now);
   return getById(id);
 }
 
