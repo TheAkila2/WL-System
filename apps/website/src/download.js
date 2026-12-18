@@ -1,10 +1,5 @@
 const API_URL = 'https://lifting-social-backend.vercel.app/api';
 
-function formatSize(bytes) {
-  if (!bytes) return '';
-  return `${(bytes / (1024 * 1024)).toFixed(0)} MB`;
-}
-
 function detectPlatform() {
   const ua = navigator.userAgent || '';
   if (/Mac/i.test(ua)) return 'mac';
@@ -12,11 +7,13 @@ function detectPlatform() {
   return null;
 }
 
-function buildButton({ label, url, size, primary }) {
+function buildButton({ label, url, primary }) {
   const a = document.createElement('a');
   a.href = url;
-  a.className = primary ? 'pill-primary' : 'pill-ghost';
-  a.innerHTML = `${label}${size ? `<span class="text-[12px] opacity-70 ml-1">${size}</span>` : ''}`;
+  // Ghost pill on this dark section needs light-on-dark styling, not the
+  // default light-section ghost colors.
+  a.className = primary ? 'pill-primary' : 'pill bg-transparent border border-white/30 text-white hover:border-white';
+  a.textContent = label;
   return a;
 }
 
@@ -44,15 +41,10 @@ export async function initDownloadSection() {
     const platform = detectPlatform();
     const buttons = [];
     if (data.mac) {
-      buttons.push({ key: 'mac', label: 'Download for macOS', url: data.mac.url, size: formatSize(data.mac.size) });
+      buttons.push({ key: 'mac', label: 'Download for macOS', url: data.mac.url });
     }
     if (data.windows) {
-      buttons.push({
-        key: 'windows',
-        label: 'Download for Windows',
-        url: data.windows.url,
-        size: formatSize(data.windows.size),
-      });
+      buttons.push({ key: 'windows', label: 'Download for Windows', url: data.windows.url });
     }
 
     buttons.forEach((b) => {
