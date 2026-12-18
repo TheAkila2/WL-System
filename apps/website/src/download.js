@@ -17,11 +17,6 @@ function buildButton({ label, url, size, primary }) {
   a.href = url;
   a.className = primary ? 'pill-primary' : 'pill-ghost';
   a.innerHTML = `${label}${size ? `<span class="text-[12px] opacity-70 ml-1">${size}</span>` : ''}`;
-  if (!primary) {
-    // Ghost pill on a dark section needs light-on-dark styling, not the
-    // default light-section ghost colors.
-    a.className = 'pill bg-transparent border border-white/30 text-white hover:border-white';
-  }
   return a;
 }
 
