@@ -70,9 +70,12 @@ async function bootstrap() {
     const { httpServer } = await serverApp.startServer();
     httpServerRef = httpServer;
   } catch (err) {
+    const portHint = /EADDRINUSE/i.test(err.message)
+      ? 'Port 47293 is already in use by another application.'
+      : 'This is usually a corrupted install - try reinstalling LiftSync.';
     dialog.showErrorBox(
       'LiftSync failed to start',
-      `The local server could not start, usually because port 47293 is already in use by another application.\n\n${err.message}`
+      `The local server could not start.\n\n${portHint}\n\n${err.message}`
     );
     app.quit();
     return;
