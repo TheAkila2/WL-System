@@ -66,6 +66,14 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Called by LicenseGate once the Google + activation-code check passes -
+  // there's no separate password step for the local account.
+  const autoLogin = async () => {
+    const response = await authService.autoLogin();
+    setUser(response.data.user);
+    return response;
+  };
+
   const logout = () => {
     authService.logout();
     setUser(null);
@@ -77,6 +85,7 @@ export const AuthProvider = ({ children }) => {
     loading,
     login,
     bootstrap,
+    autoLogin,
     logout,
     isAuthenticated: !!user,
     hasRole: (...roles) => user && roles.includes(user.role),

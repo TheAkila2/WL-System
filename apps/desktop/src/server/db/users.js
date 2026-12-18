@@ -16,6 +16,11 @@ export function getById(id) {
   return db.prepare('SELECT * FROM wl_users WHERE id = ?').get(id);
 }
 
+export function getAll() {
+  const db = getDb();
+  return db.prepare('SELECT * FROM wl_users ORDER BY created_at ASC').all();
+}
+
 export function create({ email, passwordHash, name, role }) {
   const db = getDb();
   const id = crypto.randomUUID();

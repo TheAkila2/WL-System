@@ -1,15 +1,24 @@
-import { Plus, Search, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, Users, ScaleIcon, Clock3 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { PageHeader, EmptyState, Banner } from '../components/ui/PageHeader';
 import { AlertTriangle } from 'lucide-react';
-import { Card } from '../components/ui/Card';
+import { Card, StatCard } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input, Label, Select } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { Table, Thead, Th, Td, Tr } from '../components/ui/Table';
+
+function initials(name) {
+  return (name || '')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+}
 
 const BLANK_FORM = {
   name: '',
@@ -179,6 +188,22 @@ export default function Athletes() {
         }
       />
 
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <StatCard icon={Users} label="Total Athletes" value={athletes.length} />
+        <StatCard
+          icon={ScaleIcon}
+          label="Weighed In"
+          value={athletes.filter((a) => a.weigh_in_completed_at).length}
+          accentClassName="bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300"
+        />
+        <StatCard
+          icon={Clock3}
+          label="Pending Weigh-In"
+          value={athletes.filter((a) => !a.weigh_in_completed_at).length}
+          accentClassName="bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300"
+        />
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
         <div className="relative md:col-span-2">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" size={16} />
@@ -214,17 +239,23 @@ export default function Athletes() {
         <Card className="p-0">
           <Table>
             <Thead>
-              <Th>Name</Th>
+              <Th>Athlete</Th>
               <Th>Team</Th>
-              <Th>Gender</Th>
-              <Th>Weight Category</Th>
+              <Th>Category</Th>
               <Th>Status</Th>
-              <Th>Actions</Th>
+              <Th className="text-right">Actions</Th>
             </Thead>
             <tbody>
               {filteredAthletes.map((athlete) => (
                 <Tr key={athlete.id}>
-                  <Td className="font-medium text-neutral-900 dark:text-white">{athlete.name}</Td>
+                  <Td>
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-accent/10 text-accent flex items-center justify-center text-xs font-semibold shrink-0">
+                        {initials(athlete.name)}
+                      </div>
+                      <span className="font-medium text-neutral-900 dark:text-white">{athlete.name}</span>
+                    </div>
+                  </Td>
                   <Td>
                     {athlete.team ? (
                       <Badge>{athlete.team.name || athlete.team}</Badge>
@@ -232,8 +263,10 @@ export default function Athletes() {
                       <span className="text-neutral-400">No Team</span>
                     )}
                   </Td>
-                  <Td className="capitalize">{athlete.gender}</Td>
-                  <Td>{athlete.weight_category}kg</Td>
+                  <Td>
+                    <span className="capitalize">{athlete.gender}</span>
+                    <span className="text-neutral-400"> · {athlete.weight_category}kg</span>
+                  </Td>
                   <Td>
                     {athlete.weigh_in_completed_at ? (
                       <Badge variant="success">Weighed In</Badge>
@@ -242,7 +275,7 @@ export default function Athletes() {
                     )}
                   </Td>
                   <Td>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 justify-end">
                       <button
                         onClick={() => handleEdit(athlete)}
                         className="p-1.5 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-full border border-neutral-200 dark:border-neutral-700"
@@ -276,75 +309,99 @@ export default function Athletes() {
           </Banner>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div>
-              <Label>Name with Initials</Label>
-              <Input
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              />
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-400 mb-3">Identity</h3>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="lg:col-span-2">
+                <Label>Name with Initials</Label>
+                <Input
+                  required
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Date of Birth</Label>
+                <Input
+                  type="date"
+                  value={formData.birth_date || ''}
+                  onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label>Gender</Label>
+                <Select
+                  value={formData.gender}
+                  onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                >
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                </Select>
+              </div>
             </div>
-            <div>
-              <Label>Date of Birth</Label>
-              <Input
-                type="date"
-                value={formData.birth_date || ''}
-                onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
-              />
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-400 mb-3">Competition</h3>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div>
+                <Label>Session</Label>
+                <Select
+                  required
+                  value={formData.session_id}
+                  onChange={(e) => setFormData({ ...formData, session_id: e.target.value, weight_category: '' })}
+                >
+                  <option value="">Select Session</option>
+                  {sessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label>Weight Class</Label>
+                <Select
+                  required
+                  value={formData.weight_category}
+                  onChange={(e) => setFormData({ ...formData, weight_category: e.target.value })}
+                >
+                  <option value="">Select Weight Class</option>
+                  {getAvailableWeightClasses().map((wc) => (
+                    <option key={wc} value={wc}>
+                      {wc}kg
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label>Team</Label>
+                <Select
+                  value={formData.team_id || ''}
+                  onChange={(e) => setFormData({ ...formData, team_id: e.target.value || null })}
+                >
+                  <option value="">No Team</option>
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.country})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label>Coach Name</Label>
+                <Input
+                  value={formData.coach_name || ''}
+                  onChange={(e) => setFormData({ ...formData, coach_name: e.target.value })}
+                />
+              </div>
             </div>
-            <div>
-              <Label>Gender</Label>
-              <Select value={formData.gender} onChange={(e) => setFormData({ ...formData, gender: e.target.value })}>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-              </Select>
-            </div>
-            <div>
-              <Label>Weight Class</Label>
-              <Select
-                required
-                value={formData.weight_category}
-                onChange={(e) => setFormData({ ...formData, weight_category: e.target.value })}
-              >
-                <option value="">Select Weight Class</option>
-                {getAvailableWeightClasses().map((wc) => (
-                  <option key={wc} value={wc}>
-                    {wc}kg
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label>Session</Label>
-              <Select
-                required
-                value={formData.session_id}
-                onChange={(e) => setFormData({ ...formData, session_id: e.target.value, weight_category: '' })}
-              >
-                <option value="">Select Session</option>
-                {sessions.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label>Team</Label>
-              <Select
-                value={formData.team_id || ''}
-                onChange={(e) => setFormData({ ...formData, team_id: e.target.value || null })}
-              >
-                <option value="">No Team</option>
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.country})
-                  </option>
-                ))}
-              </Select>
-            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-400 mb-3">Additional Details</h3>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div>
               <Label>ID Number</Label>
               <Input
@@ -367,12 +424,6 @@ export default function Athletes() {
                 onChange={(e) => setFormData({ ...formData, best_total: e.target.value })}
               />
             </div>
-            <div>
-              <Label>Coach Name</Label>
-              <Input
-                value={formData.coach_name || ''}
-                onChange={(e) => setFormData({ ...formData, coach_name: e.target.value })}
-              />
             </div>
           </div>
 

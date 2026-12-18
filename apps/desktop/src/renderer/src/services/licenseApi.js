@@ -1,28 +1,30 @@
-import axios from 'axios';
 import api from './api';
 
-// The real LiftSync licensing backend - unlike the rest of the app, this one
-// genuinely needs the internet (Google sign-in + activation code can only
-// ever happen online). Separate instance from ./api, which talks to this
-// install's own local server.
-const LICENSE_API_URL =
-  import.meta.env.VITE_LICENSE_API_URL || 'https://lifting-social-backend.vercel.app/api';
-
-const remote = axios.create({ baseURL: LICENSE_API_URL, timeout: 30000 });
+// All licensing calls go through this install's own local server, which
+// proxies to the real remote licensing API server-side. The renderer
+// deliberately never calls the remote API directly - it runs under a strict
+// default Content-Security-Policy (helmet()) that only permits requests back
+// to this local server, and that's the right default to keep rather than
+// carve a CSP exception into for one feature.
 
 export async function googleSignIn() {
   const { code, codeVerifier, redirectUri } = await window.liftsync.googleSignIn();
-  const { data } = await remote.post('/liftsync/auth/google', { code, codeVerifier, redirectUri });
+  const { data } = await api.post('/license/google-auth', { code, codeVerifier, redirectUri });
   return data; // { pendingToken, email, name, avatar }
 }
 
 export async function activateLicense(pendingToken, code) {
-  const { data } = await remote.post('/liftsync/activate', { pendingToken, code });
+  const { data } = await api.post('/license/activate', { pendingToken, code });
   return data; // { payload, signature }
 }
 
 export async function verifyLicenseOnline(email, googleId) {
-  const { data } = await remote.post('/liftsync/verify', { email, googleId });
+  const { data } = await api.post('/license/verify-remote', { email, googleId });
+  return data; // { payload, signature }
+}
+
+export async function renewLicense(googleId, code) {
+  const { data } = await api.post('/license/renew', { googleId, code });
   return data; // { payload, signature }
 }
 
@@ -39,5 +41,10 @@ export async function getLicenseInfo() {
 
 export async function storeLicense(payload, signature) {
   const { data } = await api.post('/license/store', { payload, signature });
+  return data.data;
+}
+
+export async function clearLicense() {
+  const { data } = await api.post('/license/clear');
   return data.data;
 }

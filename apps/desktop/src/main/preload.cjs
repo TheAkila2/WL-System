@@ -10,4 +10,5 @@ contextBridge.exposeInMainWorld('liftsync', {
   chooseDataFolder: () => ipcRenderer.invoke('choose-data-folder'),
   moveDataFolder: (targetDir) => ipcRenderer.invoke('move-data-folder', targetDir),
   googleSignIn: () => ipcRenderer.invoke('google-sign-in'),
+  openVenueDisplay: (view) => ipcRenderer.invoke('open-venue-display', view),
 });

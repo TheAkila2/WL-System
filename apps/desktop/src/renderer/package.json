@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --outDir ../../renderer-dist --emptyOutDir --base ./"
+    "build": "vite build --outDir ../../renderer-dist --emptyOutDir --base /"
   },
   "dependencies": {
     "@fontsource/ubuntu": "^5.3.1",

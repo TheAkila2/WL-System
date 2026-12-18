@@ -40,8 +40,8 @@ export default {
       },
       colors: {
         accent: {
-          DEFAULT: '#233dff',
-          hover: '#1c31d9',
+          DEFAULT: '#407bff',
+          hover: '#2f63e0',
         },
       },
       borderRadius: {

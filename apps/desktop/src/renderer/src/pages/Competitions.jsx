@@ -1,10 +1,9 @@
-import { X } from 'lucide-react';
+import { X, Info, Calendar, MapPin, UserRound, AlignLeft } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import ImageUpload from '../components/ImageUpload';
 import { PageHeader, Banner } from '../components/ui/PageHeader';
-import { Info } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -249,41 +248,72 @@ export default function Competitions() {
           </Card>
         </>
       ) : (
-        <Card className="p-8">
-          <div className="mb-6">
-            <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">{competition.name}</h2>
-            <Badge variant={statusBadge(competition.status)} className="mt-2">
-              {competition.status.toUpperCase()}
-            </Badge>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <p className="text-sm text-neutral-500">Date</p>
-              <p className="font-medium text-neutral-900 dark:text-white">
-                {new Date(competition.date).toLocaleDateString('en-US', {
-                  weekday: 'long',
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-neutral-500">Location</p>
-              <p className="font-medium text-neutral-900 dark:text-white">{competition.location}</p>
-            </div>
-            {competition.organizer && (
-              <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800">
-                <p className="text-sm text-neutral-500 mb-1">Organizer</p>
-                <p className="font-medium text-neutral-900 dark:text-white">{competition.organizer}</p>
+        <Card className="overflow-hidden">
+          <div className="flex flex-col sm:flex-row">
+            {competition.image_url && (
+              <div className="w-full h-40 sm:h-auto sm:w-48 shrink-0 overflow-hidden">
+                <img src={competition.image_url} alt="" className="w-full h-full object-cover" />
               </div>
             )}
+          <div className="p-8 flex-1 min-w-0">
+            <div className="mb-6">
+              <div className="flex items-center gap-3">
+                <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">{competition.name}</h2>
+                <Badge variant={statusBadge(competition.status)}>{competition.status.toUpperCase()}</Badge>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
+                  <Calendar size={16} />
+                </div>
+                <div>
+                  <p className="text-xs text-neutral-500">Date</p>
+                  <p className="text-sm font-medium text-neutral-900 dark:text-white">
+                    {new Date(competition.date).toLocaleDateString('en-US', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
+                  <MapPin size={16} />
+                </div>
+                <div>
+                  <p className="text-xs text-neutral-500">Location</p>
+                  <p className="text-sm font-medium text-neutral-900 dark:text-white">{competition.location}</p>
+                </div>
+              </div>
+              {competition.organizer && (
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
+                    <UserRound size={16} />
+                  </div>
+                  <div>
+                    <p className="text-xs text-neutral-500">Organizer</p>
+                    <p className="text-sm font-medium text-neutral-900 dark:text-white">{competition.organizer}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {competition.description && (
-              <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800">
-                <p className="text-sm text-neutral-500 mb-1">Description</p>
-                <p className="text-neutral-600 dark:text-neutral-400">{competition.description}</p>
+              <div className="flex items-start gap-3 mt-6 pt-6 border-t border-neutral-100 dark:border-neutral-800">
+                <div className="w-9 h-9 rounded-lg bg-neutral-100 dark:bg-white/5 text-neutral-500 flex items-center justify-center shrink-0">
+                  <AlignLeft size={16} />
+                </div>
+                <div>
+                  <p className="text-xs text-neutral-500 mb-1">Description</p>
+                  <p className="text-sm text-neutral-600 dark:text-neutral-400">{competition.description}</p>
+                </div>
               </div>
             )}
+          </div>
           </div>
         </Card>
       )}

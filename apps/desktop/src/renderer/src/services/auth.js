@@ -51,6 +51,18 @@ class AuthService {
     return response.data;
   }
 
+  // No password: valid only once the Google + activation-code license gate
+  // has already passed. The local account is a profile record, not a second
+  // security boundary.
+  async autoLogin() {
+    const response = await authApi.post('/auth/auto-login');
+    if (response.data.success && response.data.data.token) {
+      localStorage.setItem('token', response.data.data.token);
+      localStorage.setItem('user', JSON.stringify(response.data.data.user));
+    }
+    return response.data;
+  }
+
   async getSetupStatus() {
     const response = await authApi.get('/auth/setup-status');
     return response.data.data;

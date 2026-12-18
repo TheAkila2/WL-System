@@ -5,7 +5,6 @@ import SessionSelector from '../components/technical/SessionSelector';
 import SessionSheet from '../components/technical/SessionSheet';
 import socketService from '../services/socket';
 import { PageHeader } from '../components/ui/PageHeader';
-import { Card } from '../components/ui/Card';
 
 export default function TechnicalPanel() {
   const [selectedSession, setSelectedSession] = useState(null);
@@ -44,9 +43,7 @@ export default function TechnicalPanel() {
     return (
       <div>
         <PageHeader title="Technical Panel" subtitle="Competition sheet management system" />
-        <Card className="p-8">
-          <SessionSelector sessions={sessions} onSelectSession={setSelectedSession} loading={loading} />
-        </Card>
+        <SessionSelector sessions={sessions} onSelectSession={setSelectedSession} loading={loading} />
       </div>
     );
   }

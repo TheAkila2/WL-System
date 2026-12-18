@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -24,7 +24,7 @@ function createWindow() {
     height: 820,
     minWidth: 960,
     minHeight: 640,
-    title: 'LiftingSocial LiftSync',
+    title: 'LiftSync',
     // Traffic lights overlaid on the content instead of a separate grey
     // title-bar strip, matching native macOS app chrome (the sidebar runs
     // flush to the top edge) rather than looking like a browser window.
@@ -193,6 +193,46 @@ ipcMain.handle('google-sign-in', () => {
       shell.openExternal(authUrl.toString());
     });
   });
+});
+
+// Opens a venue-display window (view: 'scoreboard' | 'intro'), for a
+// projector/second monitor at the venue. Meant to be opened once per
+// competition day, not per-session - the page itself follows whichever
+// session the Technical Panel's "Display" button marks active. Re-focuses
+// the existing window for that view instead of opening a duplicate.
+const venueDisplayWindows = {};
+
+ipcMain.handle('open-venue-display', (_event, view) => {
+  const existing = venueDisplayWindows[view];
+  if (existing && !existing.isDestroyed()) {
+    existing.focus();
+    return { ok: true, reused: true };
+  }
+
+  const displays = screen.getAllDisplays();
+  const primary = screen.getPrimaryDisplay();
+  const secondary = displays.find((d) => d.id !== primary.id);
+
+  const win = new BrowserWindow({
+    ...(secondary
+      ? { x: secondary.bounds.x, y: secondary.bounds.y, width: secondary.bounds.width, height: secondary.bounds.height }
+      : { width: 1280, height: 820 }),
+    // Always real OS-level fullscreen, not just when a second display is
+    // connected - a single-monitor rehearsal/test run should look the same
+    // as the real venue setup.
+    fullscreen: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  win.loadURL(`${appUrl()}venue-display/${view}`);
+  venueDisplayWindows[view] = win;
+  win.on('closed', () => {
+    delete venueDisplayWindows[view];
+  });
+  return { ok: true, onSecondDisplay: !!secondary };
 });
 
 app.whenReady().then(bootstrap);

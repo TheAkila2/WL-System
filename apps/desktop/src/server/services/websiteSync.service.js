@@ -36,7 +36,15 @@ async function postWithRetry(url, payload, apiKey, attempt = 0) {
   }
 }
 
+// Parked "coming soon" (see WebsiteSyncSettings.jsx) - the receiving side
+// (theliftingsocial.com's /live pages) reads from a different Supabase data
+// model than this push targets, so it would silently go nowhere. Hard-disabled
+// here too, in case a config file from before this was parked still has
+// websiteSyncEnabled: true saved in it.
+const FEATURE_ENABLED = false;
+
 export function pushLeaderboard(sessionId, leaderboard) {
+  if (!FEATURE_ENABLED) return;
   const { websiteSyncEnabled, websiteSyncUrls, websiteSyncApiKey } = getConfig();
   if (!websiteSyncEnabled || !websiteSyncUrls?.length || !websiteSyncApiKey) return;
 

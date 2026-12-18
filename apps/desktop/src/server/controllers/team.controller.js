@@ -7,6 +7,11 @@ export const getTeams = async (req, res, next) => {
     const { country } = req.query;
     let teams = teamsRepo.getAll();
     if (country) teams = teams.filter((t) => t.country === country);
+
+    const counts = getDb().prepare('SELECT team_id, COUNT(*) AS n FROM athletes GROUP BY team_id').all();
+    const countByTeamId = Object.fromEntries(counts.map((c) => [c.team_id, c.n]));
+    teams = teams.map((t) => ({ ...t, athlete_count: countByTeamId[t.id] || 0 }));
+
     res.status(200).json({ success: true, count: teams.length, data: teams });
   } catch (error) {
     next(error);

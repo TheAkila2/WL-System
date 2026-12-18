@@ -7,6 +7,12 @@ const COLUMNS = [
   'weigh_in_start', 'weigh_in_end', 'state', 'current_phase', 'weigh_in_completed_at',
   'snatch_started_at', 'snatch_completed_at', 'clean_jerk_started_at', 'clean_jerk_completed_at',
   'locked_phase',
+  'default_screen_active', 'default_screen_target', 'default_screen_variant',
+  'athlete_intro_active', 'interval_timer_active', 'interval_timer_started_at',
+  'interval_timer_duration_seconds', 'interval_timer_target',
+  'current_call_athlete_id', 'current_call_at', 'current_call_duration_seconds',
+  'current_call_frozen_remaining', 'current_call_lift_type', 'current_call_attempt_number',
+  'current_call_weight',
 ];
 
 // weight_classes has no native array type in SQLite (unlike the original

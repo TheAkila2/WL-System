@@ -1,6 +1,6 @@
 export function Table({ children }) {
   return (
-    <div className="overflow-x-auto -mx-6">
+    <div className="overflow-x-auto">
       <table className="w-full text-sm">{children}</table>
     </div>
   );

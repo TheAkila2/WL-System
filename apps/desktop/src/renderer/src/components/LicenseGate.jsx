@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { AuthSplitLayout } from './AuthSplitLayout';
 import { Input, Label } from './ui/Input';
 import { Button } from './ui/Button';
+import { useAuth } from '../contexts/AuthContext';
 import {
   getLicenseStatus,
   getLicenseInfo,
@@ -131,16 +132,17 @@ function ActivationStep({ pendingToken, email, onActivated }) {
   );
 }
 
-// Sits in front of the entire app (including /setup and /login): a one-time
-// (or periodic, if a license expires) Google sign-in + activation code gate.
-// Deliberately separate from the local wl_users login underneath - once
-// passed, it never re-prompts just because someone logs out of a local role
-// account, only when the cached license itself actually expires.
+// Sits in front of the entire app: a one-time (or periodic, if a license
+// expires) Google sign-in + activation code gate. This *is* the login - once
+// it passes, the local account is signed in automatically (see the autoLogin
+// effect below), with no separate password step.
 export default function LicenseGate({ children }) {
+  const { user, autoLogin } = useAuth();
   const [status, setStatus] = useState(null); // null = loading
   const [pending, setPending] = useState(null); // { pendingToken, email } once Google step is done
   const [retrying, setRetrying] = useState(false);
   const [banner, setBanner] = useState(null);
+  const [signingIn, setSigningIn] = useState(false);
 
   const refresh = useCallback(async () => {
     const result = await getLicenseStatus();
@@ -150,6 +152,17 @@ export default function LicenseGate({ children }) {
 
   useEffect(() => {
     refresh().catch(() => setStatus({ state: 'no-license' }));
+  }, [refresh]);
+
+  // Fired by Account Settings' Sign Out, instead of a full page reload.
+  useEffect(() => {
+    function handleCleared() {
+      setPending(null);
+      setBanner(null);
+      refresh().catch(() => setStatus({ state: 'no-license' }));
+    }
+    window.addEventListener('liftsync:license-cleared', handleCleared);
+    return () => window.removeEventListener('liftsync:license-cleared', handleCleared);
   }, [refresh]);
 
   // Opportunistic background re-verify once a valid/grace license is
@@ -177,6 +190,27 @@ export default function LicenseGate({ children }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status?.state]);
+
+  // Once the license gate passes, sign the local account in automatically -
+  // there's no separate password step. If this ever fails (shouldn't, since
+  // the server-side check mirrors this same status), fall back to showing
+  // the gate rather than getting stuck on a blank loading screen forever.
+  useEffect(() => {
+    if ((status?.state !== 'valid' && status?.state !== 'grace') || user) return;
+    let cancelled = false;
+    setSigningIn(true);
+    autoLogin()
+      .catch(() => {
+        if (!cancelled) setStatus({ state: 'no-license' });
+      })
+      .finally(() => {
+        if (!cancelled) setSigningIn(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status?.state, user]);
 
   async function handleRetry() {
     setRetrying(true);
@@ -208,6 +242,8 @@ export default function LicenseGate({ children }) {
       />
     );
   }
+
+  if (!user || signingIn) return <LoadingScreen />;
 
   return (
     <>

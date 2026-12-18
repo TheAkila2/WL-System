@@ -14,4 +14,13 @@ router.post('/:id/start', protect, authorize('admin', 'technical'), sessionContr
 router.post('/:id/end', protect, authorize('admin', 'technical'), sessionController.endSession);
 router.delete('/:id/attempts/clear', protect, authorize('admin', 'technical'), sessionController.clearSessionAttempts);
 
+router.post('/:id/interval-timer/start', protect, authorize('admin', 'technical'), sessionController.startIntervalTimer);
+router.post('/:id/interval-timer/stop', protect, authorize('admin', 'technical'), sessionController.stopIntervalTimer);
+router.post('/:id/default-screen/start', protect, authorize('admin', 'technical'), sessionController.startDefaultScreen);
+router.post('/:id/default-screen/stop', protect, authorize('admin', 'technical'), sessionController.stopDefaultScreen);
+router.post('/:id/athlete-intro/start', protect, authorize('admin', 'technical'), sessionController.startAthleteIntro);
+router.post('/:id/athlete-intro/stop', protect, authorize('admin', 'technical'), sessionController.stopAthleteIntro);
+router.post('/:id/call-athlete', protect, authorize('admin', 'technical'), sessionController.callAthlete);
+router.post('/:id/stop-call-clock', protect, authorize('admin', 'technical'), sessionController.stopCallClock);
+
 export default router;

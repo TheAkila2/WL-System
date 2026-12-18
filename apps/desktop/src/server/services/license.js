@@ -107,6 +107,15 @@ export function getLicenseStatus() {
   return { state: 'grace', reason };
 }
 
+// Deactivates this install: clears the cached license so the next check
+// forces the full Google + activation-code gate again. The remote activation
+// code itself is untouched - it can be redeemed again, here or elsewhere.
+export function clearLicense() {
+  const db = getDb();
+  db.prepare('DELETE FROM license WHERE id = 1').run();
+  launchCheckedValid = null;
+}
+
 export function getLicenseInfo() {
   const row = getCachedRow();
   if (!row) return null;

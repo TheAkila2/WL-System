@@ -1,90 +1,32 @@
-import { useEffect, useState } from 'react';
-import api from '../../services/api';
-import toast from 'react-hot-toast';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { Input, Label } from '../../components/ui/Input';
+import { Monitor } from 'lucide-react';
 
+// The live-scoreboard side of this (theliftingsocial.com's /live pages)
+// reads directly from the old web system's Supabase tables, not from any
+// webhook this app could push to - making this real requires a proper data
+// mirror into that Supabase schema, not just a settings toggle. Parked as
+// "coming soon" until that's built, rather than shipping a control that
+// silently does nothing.
 export default function WebsiteSyncSettings() {
-  const [enabled, setEnabled] = useState(false);
-  const [url, setUrl] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    api
-      .get('/system/website-sync')
-      .then((res) => {
-        setEnabled(res.data.data.enabled);
-        setUrl(res.data.data.url);
-        setApiKey(res.data.data.apiKey);
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      await api.put('/system/website-sync', { enabled, url, apiKey });
-      toast.success('Website sync settings saved');
-    } catch (error) {
-      toast.error('Failed to save website sync settings');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <div>
       <PageHeader
         title="Website Sync"
-        subtitle="Optional: push the live leaderboard to a Lifting Social event page"
-        actions={<Badge variant={enabled ? 'success' : 'default'}>{enabled ? 'Enabled' : 'Disabled'}</Badge>}
+        subtitle="Push the live leaderboard to a Lifting Social event page"
+        actions={<Badge variant="default">Coming soon</Badge>}
       />
-      {loading ? (
-        <Card className="p-12 text-center text-neutral-500">Loading...</Card>
-      ) : (
-        <Card className="p-6 max-w-xl">
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
-            LiftSync works completely offline without this. Enable it only if you want to show live scores on your
-            Lifting Social event page.
-          </p>
-          <div className="space-y-4">
-            <label className="flex items-center justify-between p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/50 cursor-pointer">
-              <span className="text-sm font-medium text-neutral-900 dark:text-white">Enable website sync</span>
-              <input
-                type="checkbox"
-                checked={enabled}
-                onChange={(e) => setEnabled(e.target.checked)}
-                className="w-4 h-4 rounded border-neutral-300 text-accent focus:ring-accent"
-              />
-            </label>
-            <div>
-              <Label>Event API URL</Label>
-              <Input
-                placeholder="https://theliftingsocial.com/api/events/.../sync"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label>API Key</Label>
-              <Input
-                type="password"
-                placeholder="Generated from the Lifting Social admin dashboard"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-              />
-            </div>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
-            </Button>
-          </div>
-        </Card>
-      )}
+      <Card className="p-12 max-w-xl text-center">
+        <div className="mx-auto w-12 h-12 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center mb-4">
+          <Monitor size={20} className="text-neutral-400" />
+        </div>
+        <h3 className="text-sm font-semibold text-neutral-900 dark:text-white mb-1">Not available yet</h3>
+        <p className="text-sm text-neutral-500 dark:text-neutral-400">
+          LiftSync works completely offline and doesn't need this. We're still building the pipeline that shows your
+          live scores on a Lifting Social event page - check back in a future update.
+        </p>
+      </Card>
     </div>
   );
 }

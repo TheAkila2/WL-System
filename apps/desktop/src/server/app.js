@@ -51,7 +51,7 @@ export function createApp() {
     });
   } else {
     app.get('/', (req, res) => {
-      res.json({ message: 'LiftingSocial LiftSync server is running (renderer not built)', version: '1.0.0' });
+      res.json({ message: 'LiftSync server is running (renderer not built)', version: '1.0.0' });
     });
   }
 

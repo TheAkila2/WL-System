@@ -284,13 +284,13 @@ export default function AttemptCell({ athlete, attemptType, attemptNumber, onUpd
       return 'bg-slate-100 dark:bg-zinc-800 text-slate-400 hover:bg-slate-200 dark:hover:bg-zinc-700';
     }
     if (result === 'good') {
-      return 'bg-green-400 dark:bg-green-800/75 text-green-900 dark:text-green-50 border-green-600';
+      return 'bg-green-500 dark:bg-green-800/90 text-green-950 dark:text-green-50 border-green-600';
     }
     if (result === 'no-lift') {
-      return 'bg-red-500 dark:bg-red-900/75 text-white border-red-600';
+      return 'bg-red-600 dark:bg-red-900/90 text-white border-red-600';
     }
     // Pending state - yellow
-    return 'bg-yellow-300 dark:bg-yellow-900/75 text-yellow-900 dark:text-yellow-50 border-yellow-600 hover:bg-yellow-400 dark:hover:bg-yellow-900/85';
+    return 'bg-yellow-400 dark:bg-yellow-900/90 text-yellow-900 dark:text-yellow-50 border-yellow-600 hover:bg-yellow-500 dark:hover:bg-yellow-900/95';
   };
 
   return (

@@ -9,11 +9,13 @@ import weightChangeRoutes from './weightChange.routes.js';
 import uploadRoutes from './upload.routes.js';
 import systemRoutes from './system.routes.js';
 import licenseRoutes from './license.routes.js';
+import technicalRoutes from './technical.routes.js';
 
 export const setupRoutes = (app) => {
   app.use('/api/auth', authRoutes);
   app.use('/api/system', systemRoutes);
   app.use('/api/license', licenseRoutes);
+  app.use('/api/technical', technicalRoutes);
   app.use('/api/competitions', competitionRoutes);
   app.use('/api/teams', teamRoutes);
   app.use('/api/sessions', sessionRoutes);

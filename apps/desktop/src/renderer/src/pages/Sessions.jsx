@@ -157,9 +157,6 @@ export default function Sessions() {
     .filter((s) => s.name.toLowerCase().includes(searchTerm.toLowerCase()))
     .filter((s) => statusFilter === 'all' || s.status === statusFilter);
 
-  const statusBadgeVariant = (status) =>
-    status === 'in-progress' ? 'success' : status === 'completed' ? 'default' : 'accent';
-
   return (
     <div>
       {!competitionLoading && !competition && (
@@ -224,21 +221,24 @@ export default function Sessions() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-3 flex-wrap">
                     <h3 className="text-base font-semibold text-neutral-900 dark:text-white">{session.name}</h3>
-                    <Badge variant={statusBadgeVariant(session.status)}>
-                      {session.status.replace('-', ' ').toUpperCase()}
-                    </Badge>
                     {session.status === 'in-progress' && (
                       <span className="flex items-center gap-1 text-green-600 text-xs font-semibold">
                         <Activity size={13} /> LIVE
                       </span>
                     )}
                   </div>
-                  <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 text-sm">
+                  <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
                     <div>
+                      <span className="text-neutral-500">Gender:</span>
+                      <span className="font-medium ml-2 capitalize text-neutral-800 dark:text-neutral-200">
+                        {session.gender}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
                       <span className="text-neutral-500">Weight Classes:</span>
-                      <div className="flex flex-wrap gap-1.5 mt-1">
-                        {session.weight_classes && session.weight_classes.length > 0 ? (
-                          session.weight_classes.map((wc) => (
+                      <div className="flex flex-wrap gap-1.5">
+                        {session.weight_classes?.filter(Boolean).length > 0 ? (
+                          session.weight_classes.filter(Boolean).map((wc) => (
                             <Badge key={wc} variant="accent">
                               {wc}kg
                             </Badge>
@@ -249,22 +249,6 @@ export default function Sessions() {
                           </span>
                         )}
                       </div>
-                    </div>
-                    <div>
-                      <span className="text-neutral-500">Gender:</span>
-                      <span className="font-medium ml-2 capitalize text-neutral-800 dark:text-neutral-200">
-                        {session.gender}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-neutral-500">Current Lift:</span>
-                      <span className="font-medium ml-2 capitalize text-neutral-800 dark:text-neutral-200">
-                        {session.current_lift ? session.current_lift.replace('_', ' ') : '-'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-neutral-500">Lifts:</span>
-                      <span className="font-medium ml-2 text-green-600">Snatch + C&J</span>
                     </div>
                   </div>
                 </div>
@@ -312,15 +296,6 @@ export default function Sessions() {
               <option value="in-progress">In Progress</option>
               <option value="completed">Completed</option>
             </Select>
-            {editingId && (
-              <Select
-                value={formData.current_lift}
-                onChange={(e) => setFormData({ ...formData, current_lift: e.target.value })}
-              >
-                <option value="snatch">Currently: Snatch</option>
-                <option value="clean_and_jerk">Currently: Clean & Jerk</option>
-              </Select>
-            )}
           </div>
 
           <div>
@@ -341,9 +316,9 @@ export default function Sessions() {
                 </label>
               ))}
             </div>
-            {formData.weight_classes.length > 0 && (
+            {formData.weight_classes.filter(Boolean).length > 0 && (
               <p className="mt-2 text-xs text-neutral-500">
-                Selected: <span className="font-medium text-accent">{formData.weight_classes.join(', ')}kg</span>
+                Selected: <span className="font-medium text-accent">{formData.weight_classes.filter(Boolean).join(', ')}kg</span>
               </p>
             )}
           </div>

@@ -124,6 +124,141 @@ export const clearSessionAttempts = async (req, res, next) => {
   }
 };
 
+// --- Venue-display screen state (default screen / athlete intro / break
+// timer) - toggled here by the Technical Panel, read by the readOnly
+// venue-display window (polls every 3s, see SessionSheet.jsx). ---
+
+export const startIntervalTimer = async (req, res, next) => {
+  try {
+    const sessionId = req.params.id;
+    if (!sessionsRepo.getRaw(sessionId)) throw new AppError('Session not found', 404);
+    const { durationSeconds, target } = req.body;
+    if (!durationSeconds) throw new AppError('durationSeconds is required', 400);
+
+    const session = sessionsRepo.update(sessionId, {
+      interval_timer_active: 1,
+      interval_timer_started_at: new Date().toISOString(),
+      interval_timer_duration_seconds: durationSeconds,
+      interval_timer_target: target || 'both',
+    });
+    emitToSession(sessionId, 'screen:updated', session);
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const stopIntervalTimer = async (req, res, next) => {
+  try {
+    const sessionId = req.params.id;
+    if (!sessionsRepo.getRaw(sessionId)) throw new AppError('Session not found', 404);
+    const session = sessionsRepo.update(sessionId, { interval_timer_active: 0 });
+    emitToSession(sessionId, 'screen:updated', session);
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const startDefaultScreen = async (req, res, next) => {
+  try {
+    const sessionId = req.params.id;
+    if (!sessionsRepo.getRaw(sessionId)) throw new AppError('Session not found', 404);
+    const { variant, target } = req.body;
+    const session = sessionsRepo.update(sessionId, {
+      default_screen_active: 1,
+      default_screen_variant: variant || 'logo',
+      default_screen_target: target || 'both',
+    });
+    emitToSession(sessionId, 'screen:updated', session);
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const stopDefaultScreen = async (req, res, next) => {
+  try {
+    const sessionId = req.params.id;
+    if (!sessionsRepo.getRaw(sessionId)) throw new AppError('Session not found', 404);
+    const session = sessionsRepo.update(sessionId, { default_screen_active: 0 });
+    emitToSession(sessionId, 'screen:updated', session);
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const startAthleteIntro = async (req, res, next) => {
+  try {
+    const sessionId = req.params.id;
+    if (!sessionsRepo.getRaw(sessionId)) throw new AppError('Session not found', 404);
+    const session = sessionsRepo.update(sessionId, { athlete_intro_active: 1 });
+    emitToSession(sessionId, 'screen:updated', session);
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const stopAthleteIntro = async (req, res, next) => {
+  try {
+    const sessionId = req.params.id;
+    if (!sessionsRepo.getRaw(sessionId)) throw new AppError('Session not found', 404);
+    const session = sessionsRepo.update(sessionId, { athlete_intro_active: 0 });
+    emitToSession(sessionId, 'screen:updated', session);
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// --- "Called to platform" clock - shown as a badge in the Technical Panel
+// header and read by the venue-display intro screen. ---
+
+export const callAthlete = async (req, res, next) => {
+  try {
+    const sessionId = req.params.id;
+    if (!sessionsRepo.getRaw(sessionId)) throw new AppError('Session not found', 404);
+    const { athleteId, liftType, attemptNumber, weight } = req.body;
+    if (!athleteId) throw new AppError('athleteId is required', 400);
+
+    const session = sessionsRepo.update(sessionId, {
+      current_call_athlete_id: athleteId,
+      current_call_at: new Date().toISOString(),
+      current_call_duration_seconds: 60,
+      current_call_frozen_remaining: null,
+      current_call_lift_type: liftType || null,
+      current_call_attempt_number: attemptNumber || null,
+      current_call_weight: weight || null,
+    });
+    emitToSession(sessionId, 'screen:updated', session);
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const stopCallClock = async (req, res, next) => {
+  try {
+    const sessionId = req.params.id;
+    const sessionRow = sessionsRepo.getRaw(sessionId);
+    if (!sessionRow) throw new AppError('Session not found', 404);
+
+    let frozenRemaining = 0;
+    if (sessionRow.current_call_at && sessionRow.current_call_duration_seconds) {
+      const elapsed = (Date.now() - new Date(sessionRow.current_call_at).getTime()) / 1000;
+      frozenRemaining = Math.max(0, Math.ceil(sessionRow.current_call_duration_seconds - elapsed));
+    }
+
+    const session = sessionsRepo.update(sessionId, { current_call_frozen_remaining: frozenRemaining });
+    emitToSession(sessionId, 'screen:updated', session);
+    res.status(200).json({ success: true, data: session });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getSessionAthletes = async (req, res, next) => {
   try {
     const db = getDb();

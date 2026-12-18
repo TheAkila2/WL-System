@@ -47,12 +47,20 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <Link to="/competition">
-          <StatCard
-            icon={Trophy}
-            label="Current Competition"
-            value={stats.competition?.name || '-'}
-            accentClassName="bg-accent/10 text-accent"
-          />
+          <Card className="p-5 flex items-center gap-4 h-full">
+            <div className="w-11 h-11 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
+              <Trophy size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm text-neutral-500 dark:text-neutral-400">Current Competition</div>
+              <div
+                className="text-lg font-bold text-neutral-900 dark:text-white leading-tight tracking-tight truncate"
+                title={stats.competition?.name}
+              >
+                {stats.competition?.name || 'None'}
+              </div>
+            </div>
+          </Card>
         </Link>
         <Link to="/athletes">
           <StatCard icon={Users} label="Athletes" value={stats.athletes} accentClassName="bg-blue-50 dark:bg-blue-900/20 text-blue-600" />

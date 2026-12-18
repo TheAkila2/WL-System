@@ -1,8 +1,10 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import * as usersRepo from '../db/users.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { getConfig } from '../config/index.js';
+import { getLicenseStatus, getLicenseInfo } from '../services/license.js';
 
 const generateToken = (userId) => {
   const { jwtSecret, jwtExpire } = getConfig();
@@ -72,6 +74,43 @@ export const login = async (req, res, next) => {
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
       throw new AppError('Invalid credentials', 401);
+    }
+
+    const token = generateToken(user.id);
+    res.status(200).json({ success: true, data: { user: publicUser(user), token } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Signs the local operator in automatically once the Google +
+// activation code license gate has already passed - there's no separate
+// password step. The local account record still exists (roles, audit trail)
+// but the license itself is the real authentication boundary; a password
+// would just be a second secret nobody would remember for an account they
+// never consciously created.
+// @route   POST /api/auth/auto-login
+// @access  Public, but refuses unless the cached license is currently valid
+export const autoLogin = async (req, res, next) => {
+  try {
+    const status = getLicenseStatus();
+    if (status.state !== 'valid' && status.state !== 'grace') {
+      throw new AppError('No valid license', 403);
+    }
+
+    let user = usersRepo.count() > 0 ? usersRepo.getAll()[0] : null;
+    if (!user) {
+      const info = getLicenseInfo();
+      const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+      user = usersRepo.create({
+        email: info?.email || 'admin@liftsync.local',
+        passwordHash,
+        name: info?.name || 'Admin',
+        role: 'admin',
+      });
+    }
+    if (!user.is_active) {
+      throw new AppError('Account is deactivated', 403);
     }
 
     const token = generateToken(user.id);

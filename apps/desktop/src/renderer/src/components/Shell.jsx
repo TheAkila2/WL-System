@@ -15,7 +15,6 @@ import {
   Radio,
   FolderOpen,
   Info,
-  Mail,
 } from 'lucide-react';
 import { Sidebar, SidebarBrand, SidebarSection, SidebarItem, SidebarCollapsible, SidebarFooter } from './ui/Sidebar';
 import { useAuth } from '../contexts/AuthContext';
@@ -36,7 +35,7 @@ export default function Shell() {
     <div className="flex min-h-screen bg-neutral-100 dark:bg-[#1e1e24]">
       <Sidebar>
         <SidebarBrand>
-          <img src="./logo-mark.png" alt="LiftSync" className="w-7 h-7 rounded-lg object-cover" />
+          <img src="/logo-mark.png" alt="LiftSync" className="w-7 h-7 rounded-lg object-cover" />
           <span className="font-brand font-bold text-neutral-900 dark:text-white">LiftSync</span>
         </SidebarBrand>
 
@@ -63,8 +62,7 @@ export default function Shell() {
             <SidebarItem to="/settings/appearance" icon={Palette}>Appearance</SidebarItem>
             <SidebarItem to="/settings/website-sync" icon={Radio}>Website Sync</SidebarItem>
             <SidebarItem to="/settings/storage" icon={FolderOpen}>Local Storage</SidebarItem>
-            <SidebarItem to="/settings/contact" icon={Mail}>Contact</SidebarItem>
-            <SidebarItem to="/settings/about" icon={Info}>About</SidebarItem>
+            <SidebarItem to="/settings/about" icon={Info}>About & Contact</SidebarItem>
           </SidebarCollapsible>
         </SidebarSection>
 

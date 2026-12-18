@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { AuthSplitLayout } from '../components/AuthSplitLayout';
 import { Input, Label } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
+import { getLicenseInfo } from '../services/licenseApi';
 
 export default function SetupPage() {
   const { bootstrap } = useAuth();
@@ -12,6 +13,16 @@ export default function SetupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // The Google account signed into during licensing is already known -
+  // reuse that email/name here instead of asking again.
+  useEffect(() => {
+    getLicenseInfo().then((info) => {
+      if (!info) return;
+      setEmail(info.email);
+      setName((current) => current || info.name || '');
+    });
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -38,16 +49,6 @@ export default function SetupPage() {
         <div>
           <Label>Name</Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" required autoFocus />
-        </div>
-        <div>
-          <Label>Email</Label>
-          <Input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            required
-          />
         </div>
         <div>
           <Label>Password</Label>

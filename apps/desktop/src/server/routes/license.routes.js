@@ -8,5 +8,10 @@ const router = Router();
 router.get('/status', licenseController.getStatus);
 router.get('/info', licenseController.getInfo);
 router.post('/store', licenseController.postStore);
+router.post('/google-auth', licenseController.postGoogleAuth);
+router.post('/activate', licenseController.postActivate);
+router.post('/renew', licenseController.postRenew);
+router.post('/clear', licenseController.postClear);
+router.post('/verify-remote', licenseController.postVerifyRemote);
 
 export default router;

@@ -1,16 +1,25 @@
 import React, { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
-import { Download, RefreshCw, ArrowLeft, Timer, Check, Trash2, Unlock, Monitor, Maximize2, Minimize2 } from 'lucide-react';
+import { RefreshCw, ArrowLeft, Timer, Check, Trash2, Unlock, Monitor, Maximize2, Minimize2 } from 'lucide-react';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 import AttemptCell from './AttemptCell';
 import socketService from '../../services/socket';
-import CompetitionTimer from './CompetitionTimer';
 import WeighInModal from './WeighInModal';
 import PhaseControlButtons from './PhaseControlButtons';
+import IntroPreviewCard from './IntroPreviewCard';
 
 const ENABLE_SYSTEM_RECOMMENDATION = true;
 
-export default function SessionSheet({ session: initialSession, onBack, onToggleFullscreen, isFullscreen, browserFullscreen, readOnly = false }) {
+export default function SessionSheet({
+  session: initialSession,
+  onBack,
+  onToggleFullscreen,
+  isFullscreen,
+  browserFullscreen,
+  readOnly = false,
+  venueView = 'scoreboard', // 'scoreboard' | 'intro' - which venue-display window this readOnly instance is, see VenueDisplay.jsx
+  compact = false, // true when embedded as the small IntroPreviewCard inside the Scoreboard header
+}) {
   const [athletes, setAthletes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -435,8 +444,16 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
     }
     try {
       const res = await api.get(`/athletes/${sessionRow.current_call_athlete_id}`);
+      const athlete = res.data.data;
       setCallClock({
-        athleteName: res.data.data?.name || 'Athlete',
+        athleteName: athlete?.name || 'Athlete',
+        teamName: athlete?.team?.name || null,
+        weightCategory: athlete?.weight_category || null,
+        bestSnatch: athlete?.best_snatch || 0,
+        bestCleanAndJerk: athlete?.best_clean_and_jerk || 0,
+        liftType: sessionRow.current_call_lift_type,
+        attemptNumber: sessionRow.current_call_attempt_number,
+        weight: sessionRow.current_call_weight,
         calledAt: sessionRow.current_call_at,
         durationSeconds: sessionRow.current_call_duration_seconds || 60,
         frozenRemaining: sessionRow.current_call_frozen_remaining ?? null,
@@ -446,9 +463,6 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
     }
   }, []);
 
-  // Call-to-platform clock is a venue-display feature not built in the
-  // desktop backend (no current_call_* columns) - this fetch always
-  // resolves to a no-op (applyCallClock bails when the field is absent).
   useEffect(() => {
     if (readOnly || !sessionId) return;
     api.get(`/sessions/${sessionId}`).then((res) => applyCallClock(res.data.data)).catch(() => {});
@@ -485,6 +499,17 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
       console.error('Failed to stop call clock:', err);
       toast.error('Failed to stop timer');
     }
+  };
+
+  // Local state for the Timer/Default Screen/Athlete Intro toggles is kept
+  // in sync by applying the session row that each POST below already
+  // returns, rather than waiting on a refetch - the one-time mount fetch
+  // further down never runs again afterward, so without this the buttons
+  // would look like they do nothing even though the backend updated fine.
+  const applyScreenState = (sessionRow) => {
+    if (!sessionRow) return;
+    applyIntervalTimer(sessionRow);
+    setSession((prev) => (prev ? { ...prev, ...sessionRow } : sessionRow));
   };
 
   const callClockBadge = !readOnly && callClock && callTimeRemaining !== null && (
@@ -555,13 +580,25 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
     setAthleteIntroActive(!!sessionRow.athlete_intro_active);
   }, []);
 
-  // Interval timer / default screen / athlete intro are venue-display
-  // features not built in the desktop backend - this fetch always resolves
-  // to the "off" defaults (the fields are simply absent from the response).
+  // Initial load of the screen-state fields (default screen/timer/intro),
+  // for the control (non-readOnly) view only.
   useEffect(() => {
-    if (!sessionId) return;
+    if (readOnly || !sessionId) return;
     api.get(`/sessions/${sessionId}`).then((res) => applyIntervalTimer(res.data.data)).catch(() => {});
-  }, [sessionId, applyIntervalTimer]);
+  }, [readOnly, sessionId, applyIntervalTimer]);
+
+  // The readOnly venue-display view gets its session data from a prop that
+  // VenueDisplay.jsx re-fetches on its own poll loop (see that file) - but
+  // `session` here was captured once via useState(initialSession) and never
+  // re-syncs with new prop values on its own. Without this, toggling Default
+  // Screen/Timer/Athlete Intro from the control window would persist to the
+  // backend fine but never actually show up on the open display window.
+  useEffect(() => {
+    if (!readOnly || !initialSession) return;
+    setSession(initialSession);
+    applyIntervalTimer(initialSession);
+    applyCallClock(initialSession);
+  }, [readOnly, initialSession, applyIntervalTimer, applyCallClock]);
 
   useEffect(() => {
     if (!intervalTimer?.active || !intervalTimer?.startedAt) {
@@ -585,14 +622,16 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
   const handleToggleIntervalTimer = async (durationSeconds) => {
     if (!sessionId) return;
     try {
+      let res;
       if (intervalTimer?.active && intervalTimer?.durationSeconds === durationSeconds) {
-        await api.post(`/sessions/${sessionId}/interval-timer/stop`);
+        res = await api.post(`/sessions/${sessionId}/interval-timer/stop`);
       } else {
-        await api.post(`/sessions/${sessionId}/interval-timer/start`, {
+        res = await api.post(`/sessions/${sessionId}/interval-timer/start`, {
           durationSeconds,
           target: intervalTimerTargetSelection,
         });
       }
+      applyScreenState(res.data.data);
     } catch (err) {
       console.error('Failed to toggle interval timer:', err);
       toast.error('Failed to toggle interval timer');
@@ -655,14 +694,16 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
   const handleToggleDefaultScreen = async () => {
     if (!sessionId) return;
     try {
+      let res;
       if (defaultScreenActive) {
-        await api.post(`/sessions/${sessionId}/default-screen/stop`);
+        res = await api.post(`/sessions/${sessionId}/default-screen/stop`);
       } else {
-        await api.post(`/sessions/${sessionId}/default-screen/start`, {
+        res = await api.post(`/sessions/${sessionId}/default-screen/start`, {
           target: defaultScreenTargetSelection,
           variant: defaultScreenVariantSelection,
         });
       }
+      applyScreenState(res.data.data);
     } catch (err) {
       console.error('Failed to toggle default screen:', err);
       toast.error('Failed to toggle default screen');
@@ -695,11 +736,13 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
   const handleToggleAthleteIntro = async () => {
     if (!sessionId) return;
     try {
+      let res;
       if (athleteIntroActive) {
-        await api.post(`/sessions/${sessionId}/athlete-intro/stop`);
+        res = await api.post(`/sessions/${sessionId}/athlete-intro/stop`);
       } else {
-        await api.post(`/sessions/${sessionId}/athlete-intro/start`);
+        res = await api.post(`/sessions/${sessionId}/athlete-intro/start`);
       }
+      applyScreenState(res.data.data);
     } catch (err) {
       console.error('Failed to toggle athlete introduction:', err);
       toast.error('Failed to toggle athlete introduction');
@@ -910,12 +953,13 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
       return;
     }
     try {
-      await api.post(`/sessions/${sessionId}/call-athlete`, {
+      const res = await api.post(`/sessions/${sessionId}/call-athlete`, {
         athleteId: athlete.id,
         liftType: next.liftType,
         attemptNumber: next.attemptNumber,
         weight: next.weight,
       });
+      applyCallClock(res.data.data);
       toast.success(`${athlete.name} called to platform`);
     } catch (error) {
       console.error('❌ Error calling athlete to platform:', error);
@@ -1003,64 +1047,17 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
     };
   }, [isFullscreen, athletes]);
 
-  const handleActivateDisplay = async () => {
+  // Marks this session as the one the venue-display windows should follow,
+  // then opens (or focuses, if already open) the requested display window -
+  // replaces the old separate "Display" button + per-session window-open
+  // flow with one action.
+  const handleOpenVenueDisplay = async (view) => {
     try {
       await api.post('/competitions/current/active-session', { sessionId: session.id });
-      toast.success('Display screens switched to this session');
+      await window.liftsync.openVenueDisplay(view);
     } catch (error) {
-      console.error('Failed to activate display:', error);
-      toast.error('Failed to activate display');
-    }
-  };
-
-  const handleExport = async () => {
-    try {
-      const exportData = {
-        session: {
-          id: sessionId,
-          name: session?.name,
-          current_lift: session?.current_lift
-        },
-        athletes: athletes.map(a => ({
-          name: a.name,
-          team: getAthleteTeamCode(a),
-          bodyweight: a.bodyweight,
-          snatch: [1, 2, 3].map(num => {
-            const attempt = a.attempts?.find(at => at.lift_type === 'snatch' && at.attempt_number === num);
-            return {
-              weight: attempt?.requested_weight || '-',
-              result: attempt?.result || '-'
-            };
-          }),
-          cleanJerk: [1, 2, 3].map(num => {
-            const attempt = a.attempts?.find(at => at.lift_type === 'clean_and_jerk' && at.attempt_number === num);
-            return {
-              weight: attempt?.requested_weight || '-',
-              result: attempt?.result || '-'
-            };
-          }),
-          bestSnatch: a.bestSnatch || 0,
-          bestCleanJerk: a.bestCleanJerk || 0,
-          total: a.total || 0,
-          rank: a.rank || '-',
-          dq: a.is_dq
-        })),
-        timestamp: new Date().toISOString()
-      };
-      
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `session-${sessionId}-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      // toast.success('Session data exported successfully'); // Hidden to reduce notification noise
-    } catch (error) {
-      console.error('Export error:', error);
-      toast.error('Failed to export session data');
+      console.error('Failed to open venue display:', error);
+      toast.error('Failed to open the display window');
     }
   };
 
@@ -1164,9 +1161,14 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
   const thStyle = readOnly ? { backgroundColor: '#1e1b4b', color: '#ffffff', borderColor: '#3730a3' } : undefined;
   const thSubStyle = readOnly ? { backgroundColor: '#312e81', color: '#ffffff', borderColor: '#3730a3' } : undefined;
 
+  // Each toggle can be targeted at just one of the two venue-display windows
+  // ("Scoreboard" / "Intro") or "Both" - this instance only honors a toggle
+  // if it's the targeted window (or the target is "both").
+  const defaultScreenAppliesHere = defaultScreenTarget === 'both' || defaultScreenTarget === venueView;
+
   // Blank default screen - a plain white takeover with the logo centered,
   // for use between sessions when there's nothing live to show.
-  if (readOnly && defaultScreenActive && defaultScreenTarget !== 'intro') {
+  if (readOnly && defaultScreenActive && defaultScreenAppliesHere) {
     const competitionImageUrl = session?.competition?.image_url;
     const showImage = defaultScreenVariant === 'image' && competitionImageUrl;
     return (
@@ -1221,15 +1223,124 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
     );
   }
 
+  // Athlete Intro has no target selector (always shows on both windows when
+  // toggled - announcing the next lifter is meant to be seen everywhere).
+
+  const timerAppliesHere = intervalTimer?.target === 'both' || intervalTimer?.target === venueView;
+
   // While the interval timer is running, a full-screen countdown overlay
   // covers the attempt grid below the header - kept as an overlay (not an
   // early return) so the header, including the Intro-preview corner card,
   // stays visible above it.
   const showBreakTimerOverlay =
-    readOnly && intervalTimer?.active && intervalTimer?.target !== 'intro' && intervalTimeRemaining !== null;
+    readOnly && intervalTimer?.active && timerAppliesHere && intervalTimeRemaining !== null;
+
+  // The Intro window's main job: a reactive "current lifter" broadcast
+  // screen, automatically driven by whoever's currently called to the
+  // platform (callClock) - no manual toggle needed, matching the real app.
+  // Falls back to an idle message when no one's called, or to the grid
+  // (with the break-timer overlay, if any) when a break timer is running.
+  if (readOnly && venueView === 'intro' && !showBreakTimerOverlay) {
+    if (!callClock) {
+      return (
+        <div className="h-screen w-screen flex items-center justify-center overflow-hidden relative bg-black">
+          <p className="font-semibold uppercase tracking-widest text-white/50" style={{ fontSize: compact ? '8px' : '2vw' }}>
+            Waiting for next athlete…
+          </p>
+          {!compact && (
+            <button
+              onClick={onToggleFullscreen}
+              className="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors text-sm font-medium opacity-0 hover:opacity-100 focus:opacity-100"
+              title={browserFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            >
+              {browserFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              {browserFullscreen ? 'Exit' : 'Full Screen'}
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    const hasBestLift = callClock.bestSnatch > 0 || callClock.bestCleanAndJerk > 0;
+    const clockUrgent = callTimeRemaining !== null && callTimeRemaining <= 10;
+    const clockDisplay =
+      callTimeRemaining === null
+        ? '--:--'
+        : callTimeRemaining === 0
+          ? 'TIME'
+          : `${Math.floor(callTimeRemaining / 60)}:${String(callTimeRemaining % 60).padStart(2, '0')}`;
+
+    return (
+      <div className="h-screen w-screen flex flex-col items-center justify-center overflow-hidden relative bg-black px-[4vw]">
+        {!compact && (
+          <>
+            {callClock.weightCategory && (
+              <p className="font-bold uppercase tracking-[0.2em] text-white/60" style={{ fontSize: '1.6vw' }}>
+                {callClock.weightCategory}KG Class
+              </p>
+            )}
+            {callClock.teamName && (
+              <p className="font-semibold uppercase tracking-wide text-white/80 mt-1" style={{ fontSize: '1.8vw' }}>
+                {callClock.teamName}
+              </p>
+            )}
+          </>
+        )}
+        <h1 className="font-black uppercase text-center text-white leading-tight" style={{ fontSize: compact ? '14px' : '12vw', marginTop: compact ? 0 : '1vh' }}>
+          {callClock.athleteName}
+        </h1>
+
+        <div className="flex items-stretch w-full max-w-5xl mt-[3vh] rounded-2xl overflow-hidden" style={{ marginTop: compact ? 4 : undefined }}>
+          {!compact && (
+            <div className="flex-1 bg-white/10 flex flex-col items-center justify-center py-[2vh]">
+              <p className="uppercase tracking-wide text-white/60" style={{ fontSize: '1.1vw' }}>
+                Attempt {callClock.attemptNumber || '-'} · {callClock.liftType === 'clean_and_jerk' ? 'Clean & Jerk' : 'Snatch'}
+              </p>
+              <p className="font-black text-white" style={{ fontSize: '7vw' }}>{callClock.weight || '-'} kg</p>
+            </div>
+          )}
+          <div
+            className={`flex-1 flex flex-col items-center justify-center ${clockUrgent ? 'bg-red-600 animate-pulse' : 'bg-white/20'}`}
+            style={{ padding: compact ? '0 2vw' : '3vh 2vw' }}
+          >
+            <p className="uppercase tracking-wide text-white/70" style={{ fontSize: compact ? '1.6vw' : '1.1vw' }}>Clock</p>
+            <p className="font-black text-white tabular-nums" style={{ fontSize: compact ? '13vw' : '7vw' }}>{clockDisplay}</p>
+          </div>
+        </div>
+
+        {!compact && hasBestLift && (
+          <div className="flex gap-[4vw] mt-[3vh]">
+            <div className="text-center">
+              <p className="uppercase tracking-wide text-white/50" style={{ fontSize: '1vw' }}>Best Snatch</p>
+              <p className="font-bold text-white" style={{ fontSize: '2.2vw' }}>{callClock.bestSnatch || '-'}</p>
+            </div>
+            <div className="text-center">
+              <p className="uppercase tracking-wide text-white/50" style={{ fontSize: '1vw' }}>Best Clean &amp; Jerk</p>
+              <p className="font-bold text-white" style={{ fontSize: '2.2vw' }}>{callClock.bestCleanAndJerk || '-'}</p>
+            </div>
+            <div className="text-center">
+              <p className="uppercase tracking-wide text-white/50" style={{ fontSize: '1vw' }}>Total</p>
+              <p className="font-bold text-white" style={{ fontSize: '2.2vw' }}>{callClock.bestSnatch + callClock.bestCleanAndJerk || '-'}</p>
+            </div>
+          </div>
+        )}
+
+        {!compact && (
+          <button
+            onClick={onToggleFullscreen}
+            className="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors text-sm font-medium opacity-0 hover:opacity-100 focus:opacity-100"
+            title={browserFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          >
+            {browserFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            {browserFullscreen ? 'Exit' : 'Full Screen'}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className={`${isFullscreen ? 'h-screen w-screen overflow-hidden flex flex-col min-h-0' : 'min-h-screen'} ${readOnly && isFullscreen ? 'bg-slate-950' : 'bg-slate-100 dark:bg-zinc-900'} ${isFullscreen ? 'p-0' : 'p-2'}`}>
+    <div className={`${isFullscreen ? 'h-screen w-screen overflow-hidden flex flex-col min-h-0' : 'min-h-screen'} ${readOnly && isFullscreen ? 'bg-white' : 'bg-slate-100 dark:bg-zinc-900'} ${isFullscreen ? 'p-0' : 'p-2'}`}>
       {readOnly && (
         <style>{`
           /* Borderless broadcast-style grid: color and spacing separate cells
@@ -1255,12 +1366,13 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
       )}
       {/* Header - Hidden in fullscreen */}
       {!isFullscreen && (
+      <>
       <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-lg p-2 sm:p-3 md:p-4 mb-2 sm:mb-3">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-          <div className="flex items-center gap-2 sm:gap-3 md:gap-4 w-full sm:w-auto">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 md:gap-4 min-w-0">
             <button
               onClick={onBack}
-              className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 md:px-4 py-1 sm:py-2 text-xs sm:text-sm bg-slate-100 dark:bg-zinc-700 hover:bg-slate-200 dark:hover:bg-zinc-600 rounded-lg transition-colors whitespace-nowrap"
+              className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 md:px-4 py-1 sm:py-2 text-xs sm:text-sm bg-slate-100 dark:bg-zinc-700 hover:bg-slate-200 dark:hover:bg-zinc-600 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <ArrowLeft size={14} className="hidden sm:inline" />
               <ArrowLeft size={12} className="sm:hidden" />
@@ -1275,8 +1387,7 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
               </div>
             </div>
           </div>
-
-          <div className="flex items-center gap-1 sm:gap-2 flex-wrap justify-end w-full sm:w-auto">
+          <div className="shrink-0">
             {saving && (
               <span className="text-xs sm:text-sm text-blue-600 dark:text-blue-400 font-semibold hidden sm:inline">
                 Saving...
@@ -1288,62 +1399,74 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
                 Saved
               </span>
             )}
-            <button
-              onClick={() => setRecommendationEnabled(prev => !prev)}
-              className={`flex items-center gap-2 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-full border transition-colors ${recommendationsOn
-                ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700'
-                : 'bg-slate-50 text-slate-900 border-slate-400 hover:bg-slate-100 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-700'}`}
-              title="Toggle next-lifter recommendation"
-            >
-              <span className="hidden sm:inline">Recommendation</span>
-              <span className="sm:hidden">Reco</span>
-              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${recommendationsOn ? 'bg-white/15 text-white border-white/30' : 'bg-white text-slate-800 border-slate-300 dark:bg-zinc-700 dark:text-zinc-100 dark:border-zinc-600'}`}>
-                {recommendationsOn ? 'On' : 'Off'}
-              </span>
-            </button>
-            <button
-              onClick={handleManualRefresh}
-              disabled={loading}
-              className="flex items-center gap-1 md:gap-2 px-2 md:px-3 lg:px-4 py-1 md:py-2 text-xs md:text-sm bg-slate-100 hover:bg-slate-200 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-slate-800 dark:text-white rounded-lg transition-colors disabled:opacity-50"
-              title="Reload this session's data from the server - use if anything looks stuck or out of date"
-            >
-              <RefreshCw size={12} className={`md:w-4 md:h-4 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline text-xs md:text-sm">Refresh</span>
-            </button>
-            <button
-              onClick={onToggleFullscreen}
-              className="flex items-center gap-1 md:gap-2 px-2 md:px-3 lg:px-4 py-1 md:py-2 text-xs md:text-sm bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-lg transition-colors"
-              title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            >
-              {isFullscreen ? <Minimize2 size={12} className="md:w-4 md:h-4" /> : <Maximize2 size={12} className="md:w-4 md:h-4" />}
-              <span className="hidden sm:inline text-xs md:text-sm">{isFullscreen ? 'Exit' : 'FS'}</span>
-            </button>
-            <button
-              onClick={handleActivateDisplay}
-              className="hidden md:flex items-center gap-1 md:gap-2 px-2 md:px-4 py-1 md:py-2 text-xs md:text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
-              title="Push this session to the main display screen"
-            >
-              <Monitor size={14} className="md:w-4 md:h-4" />
-              <span className="hidden lg:inline">Display</span>
-            </button>
-            <button
-              onClick={handleExport}
-              className="hidden lg:flex items-center gap-1 md:gap-2 px-2 md:px-3 lg:px-4 py-1 md:py-2 text-xs md:text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
-            >
-              <Download size={12} className="lg:w-4 lg:h-4" />
-              <span className="hidden xl:inline">Export</span>
-            </button>
-            <button
-              onClick={handleClearAttempts}
-              className="hidden xl:flex items-center gap-1 lg:gap-2 px-2 lg:px-3 xl:px-4 py-1 lg:py-2 text-xs lg:text-sm bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors"
-              title="Clear all attempts"
-            >
-              <Trash2 size={12} className="lg:w-4 lg:h-4" />
-              <span className="hidden xl:inline">Clear</span>
-            </button>
           </div>
         </div>
       </div>
+
+      {/* Action bar - every control action for this session, in one place */}
+      <div className="bg-white dark:bg-zinc-800 rounded-lg shadow-lg p-2 sm:p-3 mb-2 sm:mb-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <button
+            onClick={() => setRecommendationEnabled(prev => !prev)}
+            className={`flex items-center gap-2 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-full border transition-colors ${recommendationsOn
+              ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700'
+              : 'bg-slate-50 text-slate-900 border-slate-400 hover:bg-slate-100 dark:bg-zinc-800 dark:text-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-700'}`}
+            title="Toggle next-lifter recommendation"
+          >
+            <span className="hidden sm:inline">Recommendation</span>
+            <span className="sm:hidden">Reco</span>
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${recommendationsOn ? 'bg-white/15 text-white border-white/30' : 'bg-white text-slate-800 border-slate-300 dark:bg-zinc-700 dark:text-zinc-100 dark:border-zinc-600'}`}>
+              {recommendationsOn ? 'On' : 'Off'}
+            </span>
+          </button>
+          <button
+            onClick={handleManualRefresh}
+            disabled={loading}
+            className="flex items-center gap-1 md:gap-2 px-2 md:px-3 lg:px-4 py-1 md:py-2 text-xs md:text-sm bg-slate-100 hover:bg-slate-200 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-slate-800 dark:text-white rounded-lg transition-colors disabled:opacity-50"
+            title="Reload this session's data from the server - use if anything looks stuck or out of date"
+          >
+            <RefreshCw size={12} className={`md:w-4 md:h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline text-xs md:text-sm">Refresh</span>
+          </button>
+          <button
+            onClick={onToggleFullscreen}
+            className="flex items-center gap-1 md:gap-2 px-2 md:px-3 lg:px-4 py-1 md:py-2 text-xs md:text-sm bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white rounded-lg transition-colors"
+            title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          >
+            {isFullscreen ? <Minimize2 size={12} className="md:w-4 md:h-4" /> : <Maximize2 size={12} className="md:w-4 md:h-4" />}
+            <span className="hidden sm:inline text-xs md:text-sm">{isFullscreen ? 'Exit' : 'Full Screen'}</span>
+          </button>
+          {window.liftsync?.openVenueDisplay && (
+            <>
+              <button
+                onClick={() => handleOpenVenueDisplay('scoreboard')}
+                className="flex items-center gap-1 md:gap-2 px-2 md:px-4 py-1 md:py-2 text-xs md:text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+                title="Open the Scoreboard display and switch it to this session"
+              >
+                <Monitor size={14} className="md:w-4 md:h-4" />
+                <span className="hidden sm:inline">Open Scoreboard</span>
+              </button>
+              <button
+                onClick={() => handleOpenVenueDisplay('intro')}
+                className="flex items-center gap-1 md:gap-2 px-2 md:px-4 py-1 md:py-2 text-xs md:text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+                title="Open the Intro display and switch it to this session"
+              >
+                <Monitor size={14} className="md:w-4 md:h-4" />
+                <span className="hidden sm:inline">Open Intro</span>
+              </button>
+            </>
+          )}
+          <button
+            onClick={handleClearAttempts}
+            className="flex items-center gap-1 lg:gap-2 px-2 lg:px-3 xl:px-4 py-1 lg:py-2 text-xs lg:text-sm bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors ml-auto"
+            title="Clear all attempts"
+          >
+            <Trash2 size={12} className="lg:w-4 lg:h-4" />
+            <span className="hidden sm:inline">Clear</span>
+          </button>
+        </div>
+      </div>
+      </>
       )}
 
       {/* Fullscreen Header - Show only in fullscreen mode */}
@@ -1364,30 +1487,31 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
             </div>
           )}
 
-          <div className={`flex flex-col gap-0.5 min-w-0 flex-1 z-10 ${readOnly ? 'items-center text-center' : ''}`}>
-            {readOnly ? (
-              <>
-                <h2 className="text-xs sm:text-sm font-bold tracking-[0.15em] uppercase truncate" style={{ color: '#9fd8e3' }}>
-                  {session?.competition?.name || 'Competition'}
-                </h2>
-                <h1 className="text-lg sm:text-xl lg:text-2xl font-black uppercase tracking-wide truncate" style={{ color: '#ffffff' }}>
-                  Scoreboard - {session?.name || 'Session'}
-                </h1>
-              </>
-            ) : (
-              <>
-                <h2 className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 truncate">
-                  {session?.competition?.name || 'Competition'}
-                </h2>
-                <h1 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white truncate">
-                  {session?.name || 'Session'}
-                </h1>
-              </>
-            )}
-          </div>
+          {readOnly ? (
+            <div className="flex flex-col gap-0.5 min-w-0 flex-1 z-10 items-center text-center">
+              <h2 className="text-xs sm:text-sm font-bold tracking-[0.15em] uppercase truncate" style={{ color: '#9fd8e3' }}>
+                {session?.competition?.name || 'Competition'}
+              </h2>
+              <h1 className="text-lg sm:text-xl lg:text-2xl font-black uppercase tracking-wide truncate" style={{ color: '#ffffff' }}>
+                Scoreboard - {session?.name || 'Session'}
+              </h1>
+            </div>
+          ) : (
+            // No competition/session name here - there's no room for it
+            // alongside the control toolbar in fullscreen, where every pixel
+            // goes to the Live/Timer/Default Screen/Athlete Intro controls.
+            <div className="flex-1" />
+          )}
+
+          {readOnly && venueView === 'scoreboard' && !compact && (
+            <div className="hidden lg:block shrink-0 z-10">
+              <IntroPreviewCard />
+            </div>
+          )}
 
 
-          {!readOnly && (callClockBadge || intervalTimerBadge || intervalTimerButton || defaultScreenButton || athleteIntroButton) && (
+          {!readOnly &&
+            (callClockBadge || intervalTimerBadge || intervalTimerButton || defaultScreenButton || athleteIntroButton) && (
             <div className="shrink-0 z-20">
               <div className="flex items-stretch divide-x divide-white/10 rounded-xl bg-slate-900 shadow-xl ring-1 ring-white/10 overflow-hidden">
                 {(callClockBadge || intervalTimerBadge) &&
@@ -1405,8 +1529,9 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
           )}
 
           {!readOnly && (
-            <div className="hidden md:flex items-center z-0 shrink-0 pointer-events-none">
-              <img src="/lifting-social-logo.svg" alt="Lifting Social" className="h-14 sm:h-20" />
+            <div className="hidden md:flex items-center gap-2 z-0 shrink-0 pointer-events-none">
+              <img src="/logo-mark.png" alt="LiftSync" className="w-7 h-7 rounded-md object-cover" />
+              <img src="/lifting-social-logo.svg" alt="Lifting Social" className="h-6" />
             </div>
           )}
           {!readOnly && (
@@ -1450,65 +1575,8 @@ export default function SessionSheet({ session: initialSession, onBack, onToggle
         );
       })()}
 
-      {/* Next Lifter Panel - Live Update with Timer - Optimized for fullscreen */}
-      {recommendationsOn && nextLifter && (
-        <div className={`bg-white dark:bg-zinc-800 rounded-lg shadow-sm border border-slate-200 dark:border-zinc-700 print:hidden ${isFullscreen ? 'mx-0 mt-2 mb-2 p-2 rounded-none' : 'mb-4'}`}>
-          <div className="flex items-center justify-between p-2 relative">
-            <div className="flex items-center gap-2.5 z-10">
-              <span className="px-2.5 py-0.5 bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200 rounded-full text-xs font-medium">
-               NEXT LIFTER
-              </span>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-bold text-slate-800 dark:text-white">
-                  {nextLifter.displayName}
-                </span>
-                <span className="text-slate-400 dark:text-zinc-500">•</span>
-                <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded text-xs font-medium">
-                  {nextLifter.liftType === 'snatch' ? 'Snatch' : 'Clean & Jerk'}
-                </span>
-                <span className="px-2 py-0.5 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded text-xs font-medium">
-                  Attempt {nextLifter.attemptNumber}
-                </span>
-                <span className="px-2 py-0.5 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded text-xs font-semibold">
-                  {nextLifter.weight} kg
-                </span>
-              </div>
-            </div>
-            
-            {/* Centered logo in normal panel - ONlY display if not in fullscreen mode to prevent duplicate logos */}
-            {!isFullscreen && (
-              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 hidden md:block z-0 pointer-events-none">
-                <img src="/lifting-social-logo.svg" alt="Lifting Social" className="h-14 sm:h-16" />
-              </div>
-            )}
-
-            <div className="flex items-center gap-2.5 z-10 w-[200px] justify-end relative">
-              <div className="h-5 w-px bg-slate-300 dark:bg-zinc-600 hidden sm:block"></div>
-              {!isFullscreen && (
-                <div className="flex items-center gap-3">
-                  <div className="scale-90 origin-right">
-                    <CompetitionTimer
-                      key={timerKey}
-                      duration={timerDuration}
-                      isRunning={timerRunning}
-                      onStart={() => setTimerRunning(true)}
-                      onPause={() => setTimerRunning(false)}
-                      onReset={() => {
-                        setTimerRunning(false);
-                        setTimerKey(prev => prev + 1);
-                      }}
-                      compact={true}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Spreadsheet Sheet - Optimized for fullscreen */}
-      <div className={`${readOnly && isFullscreen ? 'bg-slate-950' : 'bg-white dark:bg-zinc-900'} ${isFullscreen ? 'rounded-none shadow-none p-1 sm:p-2 flex-1 overflow-hidden flex flex-col min-h-0 relative' : 'rounded-lg shadow-lg p-2 sm:p-3'}`}>
+      <div className={`${readOnly && isFullscreen ? 'bg-white' : 'bg-white dark:bg-zinc-900'} ${isFullscreen ? 'rounded-none shadow-none p-1 sm:p-2 flex-1 overflow-hidden flex flex-col min-h-0 relative' : 'rounded-lg shadow-lg p-2 sm:p-3'}`}>
         {!isFullscreen && (
         <div className="flex items-center justify-between mb-2 sm:mb-3">
           <div className="min-w-0">

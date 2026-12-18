@@ -1,13 +1,28 @@
-import { Plus, Users, Search, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Users, Search, Edit2, Trash2, Phone } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/PageHeader';
-import { Card } from '../components/ui/Card';
+import { Card, StatCard } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input, Label, Select } from '../components/ui/Input';
+import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+
+const TEAM_COLORS = [
+  'bg-accent/10 text-accent',
+  'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
+  'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+  'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+  'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300',
+];
+
+function teamColor(id) {
+  let hash = 0;
+  for (const ch of String(id)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return TEAM_COLORS[hash % TEAM_COLORS.length];
+}
 
 const BLANK_FORM = { name: '', country: '', manager_name: '', manager_phone: '', age_category: '' };
 
@@ -101,6 +116,22 @@ export default function Teams() {
         }
       />
 
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <StatCard icon={Users} label="Total Teams" value={teams.length} />
+        <StatCard
+          icon={Users}
+          label="Total Athletes"
+          value={teams.reduce((sum, t) => sum + (t.athlete_count || 0), 0)}
+          accentClassName="bg-blue-50 dark:bg-blue-900/20 text-blue-600"
+        />
+        <StatCard
+          icon={Phone}
+          label="With Manager Assigned"
+          value={teams.filter((t) => t.manager_name).length}
+          accentClassName="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+        />
+      </div>
+
       <div className="relative mb-4 max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" size={16} />
         <Input
@@ -121,12 +152,41 @@ export default function Teams() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredTeams.map((team) => (
-            <Card key={team.id} className="p-4 flex flex-col">
-              <h3 className="text-sm font-semibold text-neutral-900 dark:text-white truncate mb-1">{team.name}</h3>
-              <p className="text-xs text-neutral-500 mb-3">{team.country}</p>
-              <div className="flex gap-2 mt-auto pt-2 border-t border-neutral-100 dark:border-neutral-800">
+            <Card key={team.id} className="p-5 flex flex-col">
+              <div className="flex items-start gap-3 mb-4">
+                <div
+                  className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 font-bold text-sm ${teamColor(team.id)}`}
+                >
+                  {team.country?.slice(0, 3) || team.name?.slice(0, 2)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-semibold text-neutral-900 dark:text-white truncate">{team.name}</h3>
+                  <p className="text-xs text-neutral-500">{team.country}</p>
+                </div>
+                {team.age_category && <Badge>{team.age_category}</Badge>}
+              </div>
+
+              <div className="space-y-1.5 mb-4 text-xs text-neutral-600 dark:text-neutral-400">
+                <div className="flex items-center gap-1.5">
+                  <Users size={13} className="text-neutral-400 shrink-0" />
+                  <span>
+                    {team.athlete_count || 0} athlete{team.athlete_count === 1 ? '' : 's'}
+                  </span>
+                </div>
+                {team.manager_name && (
+                  <div className="flex items-center gap-1.5 truncate">
+                    <Phone size={13} className="text-neutral-400 shrink-0" />
+                    <span className="truncate">
+                      {team.manager_name}
+                      {team.manager_phone ? ` · ${team.manager_phone}` : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex gap-2 mt-auto pt-3 border-t border-neutral-100 dark:border-neutral-800">
                 <button
                   onClick={() => handleEdit(team)}
                   className="flex-1 py-1.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-white hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-full text-xs font-semibold flex items-center justify-center gap-1"

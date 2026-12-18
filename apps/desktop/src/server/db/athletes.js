@@ -9,6 +9,14 @@ const COLUMNS = [
   'start_weight_kg', 'weigh_in_completed_at', 'is_dq', 'photo_url',
 ];
 
+// better-sqlite3 only binds numbers/strings/bigints/buffers/null - JS
+// booleans (e.g. is_dq, weighed_in sent as true/false from the frontend)
+// throw at bind time otherwise, so coerce them to 0/1 here.
+function bindable(value) {
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  return value;
+}
+
 function attachRelations(db, athlete) {
   if (!athlete) return athlete;
   const session = athlete.session_id
@@ -45,7 +53,7 @@ export function create(input) {
   const placeholders = cols.map(() => '?').join(', ');
   db.prepare(
     `INSERT INTO athletes (id, ${cols.join(', ')}, created_at, updated_at) VALUES (?, ${placeholders}, ?, ?)`
-  ).run(id, ...cols.map((c) => input[c]), now, now);
+  ).run(id, ...cols.map((c) => bindable(input[c])), now, now);
   return getById(id);
 }
 
@@ -55,7 +63,7 @@ export function update(id, updates) {
   if (cols.length === 0) return getById(id);
   const setClause = cols.map((c) => `${c} = ?`).join(', ');
   db.prepare(`UPDATE athletes SET ${setClause}, updated_at = ? WHERE id = ?`).run(
-    ...cols.map((c) => updates[c]),
+    ...cols.map((c) => bindable(updates[c])),
     new Date().toISOString(),
     id
   );
