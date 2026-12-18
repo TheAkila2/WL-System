@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://liftsync.theliftingsocial.com/sitemap.xml
