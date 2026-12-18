@@ -39,7 +39,6 @@
   "build": {
     "appId": "com.liftingsocial.liftsync",
     "productName": "LiftSync",
-    "npmRebuild": false,
     "files": [
       "src/main/**",
       "src/server/**",
