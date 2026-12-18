@@ -248,10 +248,22 @@
   <section id="download" class="bg-navy text-white">
     <div class="section !max-w-none text-center">
       <h2 class="headline !text-white mb-4">Ready to run your next meet?</h2>
-      <p class="lead !text-white/70 max-w-xl mx-auto mb-10">Public downloads are launching soon. Reach out and we'll get you early access.</p>
-      <div class="flex items-center justify-center gap-4 flex-wrap">
-        <a href="mailto:theliftingsocial@gmail.com?subject=LiftSync%20Early%20Access" class="pill-primary">Request Early Access</a>
-        <a href="https://wa.me/94764829645" target="_blank" rel="noreferrer" class="pill bg-transparent border border-white/30 text-white hover:border-white">Message us on WhatsApp</a>
+      <p id="download-subtitle" class="lead !text-white/70 max-w-xl mx-auto mb-10">Checking for the latest version...</p>
+
+      <div id="download-buttons" class="flex items-center justify-center gap-4 flex-wrap">
+        <!-- Populated by src/download.js once the latest GitHub release loads -->
+      </div>
+
+      <div class="mt-10 pt-10 border-t border-white/10 max-w-md mx-auto">
+        <p class="text-white/60 text-[14px] mb-4">Need an activation code to sign in?</p>
+        <a
+          href="https://wa.me/94764829645?text=Hi%2C%20I%27d%20like%20to%20request%20a%20LiftSync%20activation%20code."
+          target="_blank"
+          rel="noreferrer"
+          class="pill bg-transparent border border-white/30 text-white hover:border-white"
+        >
+          Request a code on WhatsApp
+        </a>
       </div>
     </div>
   </section>

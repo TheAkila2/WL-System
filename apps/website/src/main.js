@@ -1,4 +1,7 @@
 import './style.css';
+import { initDownloadSection } from './download.js';
+
+initDownloadSection();
 
 const observer = new IntersectionObserver(
   (entries) => {
