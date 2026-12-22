@@ -165,15 +165,20 @@ export default function LicenseGate({ children }) {
     return () => window.removeEventListener('liftsync:license-cleared', handleCleared);
   }, [refresh]);
 
-  // Opportunistic background re-verify once a valid/grace license is
-  // confirmed - refreshes the cached record so admin-side revocation or
-  // expiry edits propagate next time, without ever blocking this session.
+  // Periodic background re-verify while a valid/grace license is active -
+  // refreshes the cached record so admin-side revocation or expiry edits
+  // propagate during a long-running session, not just at next launch.
+  // getLicenseStatus() itself escalates grace -> blocked after its own
+  // grace window, but that only matters if something actually re-checks it
+  // periodically - this interval is that "something".
   useEffect(() => {
     if (status?.state !== 'valid' && status?.state !== 'grace') return;
     if (status.state === 'grace') setBanner(status.reason);
+    else setBanner(null);
 
     let cancelled = false;
-    (async () => {
+
+    async function tick() {
       try {
         const info = await getLicenseInfo();
         if (!info) return;
@@ -183,10 +188,16 @@ export default function LicenseGate({ children }) {
       } catch {
         // Offline or the server is unreachable - fine, keep using the
         // cached license as-is.
+      } finally {
+        if (!cancelled) refresh().catch(() => {});
       }
-    })();
+    }
+
+    tick();
+    const interval = setInterval(tick, 5 * 60 * 1000); // 5 min
     return () => {
       cancelled = true;
+      clearInterval(interval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status?.state]);
@@ -249,8 +260,8 @@ export default function LicenseGate({ children }) {
     <>
       {banner && (
         <div className="bg-amber-500 text-white text-sm text-center py-1.5 px-4">
-          Your LiftSync license has expired - reconnect to the internet to renew. The app will keep working until
-          you restart it.
+          {banner === 'revoked' ? 'Your LiftSync license has been revoked' : 'Your LiftSync license has expired'} -
+          reconnect to the internet to renew. The app will lock in a few minutes unless this is resolved.
         </div>
       )}
       {children}

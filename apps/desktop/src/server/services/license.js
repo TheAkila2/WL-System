@@ -9,9 +9,16 @@ const CLOCK_ROLLBACK_TOLERANCE_MS = 60 * 60 * 1000; // 1h
 
 // Set once per app run, the first time the license is checked (at server
 // startup). Used to distinguish "expired at a fresh launch" (hard block)
-// from "expired while already running" (banner only, never interrupt a
-// live competition) - see the plan's grace-period requirement.
+// from "expired while already running" (banner only at first, see
+// GRACE_WINDOW_MS below) - see the plan's grace-period requirement.
 let launchCheckedValid = null;
+
+// A revoke/expiry discovered mid-session doesn't block instantly (would
+// yank the app away mid-attempt); it shows a banner for this long, then
+// escalates to a full block on the next check. Logging out and back in
+// (or relaunching) always re-checks fresh regardless of this timer.
+const GRACE_WINDOW_MS = 15 * 60 * 1000; // 15 min
+let graceStartedAt = null;
 
 function canonicalize(row) {
   return JSON.stringify({
@@ -89,6 +96,7 @@ export function getLicenseStatus() {
 
   if (!expired) {
     if (launchCheckedValid === null) launchCheckedValid = true;
+    graceStartedAt = null;
     return { state: 'valid' };
   }
 
@@ -96,12 +104,19 @@ export function getLicenseStatus() {
 
   // First check this app run found it already expired -> this is a fresh
   // launch, safe to block. If we previously confirmed it was valid earlier
-  // in this same run, we're mid-session - never interrupt, banner only.
+  // in this same run, we're mid-session - banner only at first, then a
+  // hard block once GRACE_WINDOW_MS has passed (see constant above).
   if (launchCheckedValid === null) {
     launchCheckedValid = false;
     return { state: 'blocked', reason };
   }
   if (launchCheckedValid === false) {
+    return { state: 'blocked', reason };
+  }
+
+  if (graceStartedAt === null) graceStartedAt = now;
+  if (now - graceStartedAt >= GRACE_WINDOW_MS) {
+    launchCheckedValid = false; // escalate - persists as blocked for the rest of this run
     return { state: 'blocked', reason };
   }
   return { state: 'grace', reason };
@@ -114,6 +129,7 @@ export function clearLicense() {
   const db = getDb();
   db.prepare('DELETE FROM license WHERE id = 1').run();
   launchCheckedValid = null;
+  graceStartedAt = null;
 }
 
 export function getLicenseInfo() {
