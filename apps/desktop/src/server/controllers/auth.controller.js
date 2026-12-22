@@ -98,9 +98,9 @@ export const autoLogin = async (req, res, next) => {
       throw new AppError('No valid license', 403);
     }
 
+    const info = getLicenseInfo();
     let user = usersRepo.count() > 0 ? usersRepo.getAll()[0] : null;
     if (!user) {
-      const info = getLicenseInfo();
       const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
       user = usersRepo.create({
         email: info?.email || 'admin@liftsync.local',
@@ -108,6 +108,12 @@ export const autoLogin = async (req, res, next) => {
         name: info?.name || 'Admin',
         role: 'admin',
       });
+    } else if (user.role === 'admin' && info && (user.email !== info.email || user.name !== info.name)) {
+      // Keep the admin account's identity in sync with whoever is actually
+      // licensed - otherwise it stays stuck showing whichever Google
+      // account first activated this install, even after a renewal or
+      // hand-off to a different account.
+      user = usersRepo.update(user.id, { email: info.email, name: info.name });
     }
     if (!user.is_active) {
       throw new AppError('Account is deactivated', 403);

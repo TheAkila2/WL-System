@@ -21,6 +21,17 @@ export function getAll() {
   return db.prepare('SELECT * FROM wl_users ORDER BY created_at ASC').all();
 }
 
+export function update(id, { email, name }) {
+  const db = getDb();
+  db.prepare('UPDATE wl_users SET email = ?, name = ?, updated_at = ? WHERE id = ?').run(
+    email,
+    name,
+    new Date().toISOString(),
+    id
+  );
+  return getById(id);
+}
+
 export function create({ email, passwordHash, name, role }) {
   const db = getDb();
   const id = crypto.randomUUID();

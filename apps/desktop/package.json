@@ -1,6 +1,6 @@
 {
   "name": "liftingsocial-liftsync",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "LiftingSocial LiftSync - Cross-platform weightlifting competition management and real-time synchronization system.",
   "author": "LiftingSocial",
   "private": true,
@@ -52,7 +52,14 @@
     "mac": {
       "target": "dmg",
       "category": "public.app-category.sports",
-      "icon": "build-assets/icon.png"
+      "icon": "build-assets/icon.png",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build-assets/entitlements.mac.plist",
+      "entitlementsInherit": "build-assets/entitlements.mac.plist",
+      "notarize": {
+        "teamId": "5U6S2KPCQ8"
+      }
     },
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],

@@ -20,7 +20,9 @@ const STATUS_LABELS = {
   revoked: 'Revoked',
 };
 
-function LicenseCard() {
+export default function AccountSettings() {
+  const { user, logout } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
   const [license, setLicense] = useState(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState(null);
@@ -68,61 +70,6 @@ function LicenseCard() {
     }
   }
 
-  if (!license) return null;
-
-  return (
-    <Card className="p-6 max-w-xl mt-6">
-      <h2 className="text-sm font-semibold text-neutral-900 dark:text-white mb-1">License</h2>
-      <Row label="Licensed to" value={license.name ? `${license.name} (${license.email})` : license.email} />
-      <Row label="Status" value={STATUS_LABELS[license.status] || license.status} />
-      <Row label="Expires" value={new Date(license.expiresAt).toLocaleDateString()} />
-
-      {showRenewForm ? (
-        <form onSubmit={handleRenew} className="pt-4 space-y-3">
-          <Input
-            value={newCode}
-            onChange={(e) => setNewCode(e.target.value)}
-            placeholder="LIFT-XXXX-XXXX"
-            className="uppercase tracking-wider"
-            required
-            autoFocus
-          />
-          {renewError && <p className="text-sm text-red-600 dark:text-red-400">{renewError}</p>}
-          <div className="flex gap-3">
-            <Button type="submit" disabled={renewing}>
-              {renewing ? 'Activating…' : 'Activate'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                setShowRenewForm(false);
-                setRenewError(null);
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className="pt-4 flex gap-3">
-          <Button variant="secondary" onClick={handleCheckNow} disabled={checking}>
-            {checking ? 'Checking…' : 'Check Now'}
-          </Button>
-          <Button variant="secondary" onClick={() => setShowRenewForm(true)}>
-            Renew with New Code
-          </Button>
-        </div>
-      )}
-      {error && <p className="text-sm text-red-600 dark:text-red-400 mt-2">{error}</p>}
-    </Card>
-  );
-}
-
-export default function AccountSettings() {
-  const { user, logout } = useAuth();
-  const [signingOut, setSigningOut] = useState(false);
-
   async function handleSignOut() {
     if (
       !window.confirm(
@@ -147,13 +94,55 @@ export default function AccountSettings() {
         <Row label="Name" value={user?.name} />
         <Row label="Email" value={user?.email} />
         <Row label="Role" value={<span className="capitalize">{user?.role}</span>} />
-        <div className="pt-6">
-          <Button variant="danger" onClick={handleSignOut} disabled={signingOut}>
-            {signingOut ? 'Signing out…' : 'Sign Out'}
-          </Button>
-        </div>
+        {license && (
+          <>
+            <Row label="License status" value={STATUS_LABELS[license.status] || license.status} />
+            <Row label="Expires" value={new Date(license.expiresAt).toLocaleDateString()} />
+          </>
+        )}
+
+        {showRenewForm ? (
+          <form onSubmit={handleRenew} className="pt-6 space-y-3">
+            <Input
+              value={newCode}
+              onChange={(e) => setNewCode(e.target.value)}
+              placeholder="LIFT-XXXX-XXXX"
+              className="uppercase tracking-wider"
+              required
+              autoFocus
+            />
+            {renewError && <p className="text-sm text-red-600 dark:text-red-400">{renewError}</p>}
+            <div className="flex gap-3">
+              <Button type="submit" disabled={renewing}>
+                {renewing ? 'Activating…' : 'Activate'}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setShowRenewForm(false);
+                  setRenewError(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div className="pt-6 flex flex-wrap gap-3">
+            <Button variant="secondary" onClick={handleCheckNow} disabled={checking}>
+              {checking ? 'Checking…' : 'Check Now'}
+            </Button>
+            <Button variant="secondary" onClick={() => setShowRenewForm(true)}>
+              Renew with New Code
+            </Button>
+            <Button variant="danger" onClick={handleSignOut} disabled={signingOut}>
+              {signingOut ? 'Signing out…' : 'Sign Out'}
+            </Button>
+          </div>
+        )}
+        {error && <p className="text-sm text-red-600 dark:text-red-400 mt-2">{error}</p>}
       </Card>
-      <LicenseCard />
     </div>
   );
 }
