@@ -1,7 +1,9 @@
 import './style.css';
 import { initDownloadSection } from './download.js';
+import { initSelfServeCode } from './selfServe.js';
 
 initDownloadSection();
+initSelfServeCode();
 
 const observer = new IntersectionObserver(
   (entries) => {
